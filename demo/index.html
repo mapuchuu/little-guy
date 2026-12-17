@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>little guy demo</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --ink: #1d1c1a;
+    --muted: #6b6760;
+    --rule: #e4e0d8;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #171614; --ink: #ecebe7; --muted: #a29e96; --rule: #34322e; }
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 18px/1.65 Georgia, "Times New Roman", serif;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 72px 20px 160px;
+  }
+  h1 {
+    font: 700 56px/1.1 "Helvetica Neue", Arial, sans-serif;
+    letter-spacing: -0.02em;
+    margin: 0 0 24px;
+  }
+  h2 {
+    font: 700 28px/1.25 "Helvetica Neue", Arial, sans-serif;
+    margin: 64px 0 12px;
+  }
+  p, ul, ol, blockquote { margin: 0 0 22px; }
+  li { margin-bottom: 16px; }
+  blockquote {
+    border-left: 3px solid var(--rule);
+    padding-left: 18px;
+    font-style: italic;
+    color: var(--muted);
+  }
+  code {
+    font: 15px/1.5 ui-monospace, Menlo, monospace;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    padding: 2px 5px;
+    border-radius: 4px;
+  }
+  pre {
+    font: 15px/1.5 ui-monospace, Menlo, monospace;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    padding: 14px 16px;
+    border-radius: 6px;
+    overflow-x: auto;
+  }
+  pre code { background: none; padding: 0; }
+  .note { color: var(--muted); font-size: 15px; }
+  .show { font: 700 30px/1.2 "Helvetica Neue", Arial, sans-serif; margin: 44px 0 30px; }
+  blockquote { line-height: 2.4; }
+  a { color: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>little guy</h1>
+  <p>This is a small stick figure who lives on the text of a page. He walks on the tops of the letters. Watch his feet: each one stays put on a letter until he lifts it, and he steps over the tall ones.</p>
+  <p class="note">Move your mouse near him and he looks at you. Pick him up by the head and throw him.</p>
+
+  <h2>What he does</h2>
+  <ul>
+    <li>Walks along a line and turns round at the end.</li>
+    <li>Sits on the last letter with his legs hanging over.</li>
+    <li>Climbs up to the line above, or down to the one below.</li>
+    <li>Jumps up between lines, and hops off the end of one.</li>
+    <li>Drops through a line when there is no room for his head.</li>
+    <li>At the bottom of the page he looks around, then jumps back up.</li>
+  </ul>
+
+  <h2>Short and tall letters</h2>
+  <p>He reads the shape of each letter. Small letters are flat ground:</p>
+  <p class="show">sauce, crown, mermaid, vacuum</p>
+  <p>Capitals and tall letters are bumps he steps over:</p>
+  <p class="show">Huge Bold Tall Letters</p>
+  <p>He only stands where his head fits, so lines packed close together are a floor he drops through. A gap of about 40px is enough.</p>
+  <blockquote>Short lines make good ledges.<br>Like this one.<br>And this.</blockquote>
+
+  <h2>Putting him on your page</h2>
+  <p>Add one script tag. He walks on headings, paragraphs and list items by default.</p>
+  <pre><code>&lt;script src="little-guy.min.js" defer&gt;&lt;/script&gt;</code></pre>
+  <p>Or pick the elements, color and size yourself:</p>
+  <pre><code>littleGuy.init({
+  selector: "article p, article h2",
+  color: "#c33",
+  size: 1.5,
+});</code></pre>
+
+  <h2>A few more lines</h2>
+  <ol>
+    <li>Short item.</li>
+    <li>A longer list item that runs on a bit, so he has room to walk.</li>
+    <li>End.</li>
+  </ol>
+  <p>If you asked your computer for less motion, he sits still on the end of a line and stays there.</p>
+</main>
+<script src="../little-guy.js" defer></script>
+</body>
+</html>
