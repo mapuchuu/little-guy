@@ -6,7 +6,7 @@ A small stick figure who walks on the text of your web page.
 
 He stands on the actual tops of the letters, not on the boxes around them. Each foot stays planted on a letter until he lifts it, and he lifts it higher to step over capitals and tall letters. He turns round at the end of a line, sits on the edge, climbs up and down between lines, jumps, and drops through. He looks at your cursor when it comes near. You can pick him up by the head and throw him.
 
-To see him, open `demo/index.html` in a browser.
+See him on the [demo page](https://mapuchuu.github.io/little-guy/demo/), or open `demo/index.html` in a browser.
 
 ## Use
 
