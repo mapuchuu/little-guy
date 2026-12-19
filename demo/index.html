@@ -62,13 +62,48 @@
   .show { font: 700 30px/1.2 "Helvetica Neue", Arial, sans-serif; margin: 44px 0 30px; }
   blockquote { line-height: 2.4; }
   a { color: inherit; }
+
+  /* The control panel. Nothing in it is a heading, paragraph or list item,
+     so he doesn't walk on it. */
+  .panel {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    width: 240px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+    box-sizing: border-box;
+    background: var(--bg);
+    border: 1px solid var(--rule);
+    border-radius: 10px;
+    padding: 10px 14px;
+    font: 14px/1.4 "Helvetica Neue", Arial, sans-serif;
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+  }
+  .panel:not([open]) { width: auto; }
+  .panel summary { cursor: pointer; font-weight: 700; }
+  .panel .group { margin-top: 12px; }
+  .panel .label { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+  .panel .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+  .panel button {
+    font: inherit;
+    color: inherit;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    border: 1px solid var(--rule);
+    border-radius: 6px;
+    padding: 3px 9px;
+    cursor: pointer;
+  }
+  .panel label { display: flex; align-items: center; gap: 6px; }
+  .panel input[type=range] { width: 100%; }
+  .panel .log { color: var(--muted); font-size: 12px; min-height: 1.4em; }
 </style>
 </head>
 <body>
 <main>
   <h1>little guy</h1>
   <p>This is a small stick figure who lives on the text of a page. He walks on the tops of the letters. Watch his feet: each one stays put on a letter until he lifts it, and he steps over the tall ones.</p>
-  <p class="note">Move your mouse near him and he looks at you. Pick him up by the head and throw him.</p>
+  <p class="note">Move your mouse near him and he looks at you. Pick him up by the head and throw him. Click a line of text to send him there.</p>
 
   <h2>What he does</h2>
   <ul>
@@ -78,7 +113,9 @@
     <li>Jumps up between lines, and hops off the end of one.</li>
     <li>Drops through a line when there is no room for his head.</li>
     <li>At the bottom of the page he looks around, then jumps back up.</li>
+    <li>Gets tired after a lot of walking and sits down more, and gets bored of a line he's been on too long.</li>
   </ul>
+  <p>The panel in the corner turns these on and off, and gives him a picture for a head.</p>
 
   <h2>Short and tall letters</h2>
   <p>He reads the shape of each letter. Small letters are flat ground:</p>
@@ -96,7 +133,16 @@
   selector: "article p, article h2",
   color: "#c33",
   size: 1.5,
+  head: "me.png",
+  energy: 0.8,
+  behaviors: { hopOff: false },
 });</code></pre>
+  <p>And tell him what to do:</p>
+  <pre><code>const guy = littleGuy.init();
+await guy.walkTo("#signup");
+guy.wave();
+guy.say("Over here!");
+guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
 
   <h2>A few more lines</h2>
   <ol>
@@ -106,6 +152,92 @@
   </ol>
   <p>If you asked your computer for less motion, he sits still on the end of a line and stays there.</p>
 </main>
-<script src="../little-guy.js" defer></script>
+<details class="panel" id="panel">
+  <summary>Play with him</summary>
+  <div class="group">
+    <div class="label">Ask him to</div>
+    <div class="buttons">
+      <button data-do="wave">Wave</button>
+      <button data-do="jump">Jump</button>
+      <button data-do="sit">Sit</button>
+      <button data-do="say">Say hi</button>
+      <button data-do="top">Go to the top</button>
+    </div>
+  </div>
+  <div class="group">
+    <div class="label">Things he does on his own</div>
+    <label><input type="checkbox" data-b="climb" checked> Climb</label>
+    <label><input type="checkbox" data-b="jump" checked> Jump up</label>
+    <label><input type="checkbox" data-b="sit" checked> Sit on the edge</label>
+    <label><input type="checkbox" data-b="hopOff" checked> Hop off the end</label>
+    <label><input type="checkbox" data-b="cursor" checked> Look at the cursor</label>
+  </div>
+  <div class="group">
+    <div class="label">Energy</div>
+    <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="energy">
+    <div class="label">Adventure</div>
+    <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="adventure">
+  </div>
+  <div class="group">
+    <div class="label">Head</div>
+    <input type="file" accept="image/*" id="face">
+    <div class="buttons" style="margin-top:6px"><button data-do="nohead">Drawn head</button></div>
+  </div>
+  <div class="group">
+    <div class="label">Last thing he did</div>
+    <div class="log" id="log"></div>
+  </div>
+</details>
+
+<script src="../little-guy.js" data-manual defer></script>
+<script>
+  document.addEventListener("DOMContentLoaded", () => {
+    const guy = littleGuy.init();
+    const panel = document.getElementById("panel");
+    if (innerWidth > 1200) panel.open = true; // only where it fits beside the text
+
+    const hellos = ["Hi!", "Hello there.", "Nice page.", "I live here now.", "Hi. I'm the little guy."];
+    const acts = {
+      wave: () => guy.wave(),
+      jump: () => guy.jump(),
+      sit: () => guy.sit(8),
+      say: () => guy.say(hellos[Math.floor(Math.random() * hellos.length)]),
+      top: () => guy.walkTo("h1"),
+      nohead: () => guy.set({ head: null }),
+    };
+    panel.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-do]");
+      if (b) acts[b.dataset.do]();
+    });
+    panel.addEventListener("input", (e) => {
+      const t = e.target;
+      if (t.dataset.b) guy.set({ behaviors: { [t.dataset.b]: t.checked } });
+      if (t.dataset.k) guy.set({ [t.dataset.k]: t.value });
+    });
+    document.getElementById("face").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (file) guy.set({ head: URL.createObjectURL(file) });
+    });
+
+    // Click a line of text to send him there
+    document.querySelector("main").addEventListener("click", (e) => {
+      if (e.target.closest("pre, a") || String(getSelection())) return;
+      guy.walkTo({ x: e.pageX, y: e.pageY }).then((ok) => {
+        const st = guy.state();
+        if (!ok && !st.busy && st.mode !== "held") guy.say("Can't fit there.");
+      });
+    });
+
+    // Show what he's up to
+    const log = document.getElementById("log");
+    const name = (el) => (el ? el.tagName.toLowerCase() : "the floor");
+    guy.on("land", (e) => { log.textContent = "Landed on " + name(e.element); });
+    guy.on("climb", (e) => { log.textContent = "Climbed " + e.direction + " to " + name(e.element); });
+    guy.on("sit", () => { log.textContent = "Sat down"; });
+    guy.on("arrive", () => { log.textContent = "Got there"; });
+    guy.on("grab", () => { log.textContent = "Picked up"; });
+    guy.on("throw", () => { log.textContent = "Thrown"; });
+  });
+</script>
 </body>
 </html>

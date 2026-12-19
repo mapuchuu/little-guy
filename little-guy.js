@@ -19,6 +19,19 @@
     reducedMotion: "respect", // "respect": sits still if the visitor asked for less motion. "ignore": walks anyway.
     draggable: true,
     zIndex: 9999,
+    // What he does on his own. Turn any of them off with false.
+    behaviors: {
+      climb: true, // climbs up and down between lines
+      jump: true, // jumps up to the line above
+      sit: true, // sits on the end of a line
+      hopOff: true, // hops off the end of a line
+      cursor: true, // turns to look at the cursor
+      dropIn: true, // drops in from the top of the screen at the start
+    },
+    energy: 0.5, // 0 to 1: how much he walks rather than stands and sits
+    adventure: 0.5, // 0 to 1: how often he climbs, jumps and hops off
+    head: null, // an image for his head: a URL, an <img> or a <canvas>
+    headSize: null, // head size, 1 is the drawn head. Defaults to 1.6 with an image.
   };
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -28,8 +41,12 @@
   const smooth = (k) => k * k * (3 - 2 * k);
   const mix = (a, b, k) => a.map(([x, y], i) => [x + (b[i][0] - x) * k, y + (b[i][1] - y) * k]);
 
+  // 0 gives lo, 0.5 gives 1, 1 gives hi
+  const dial = (v, lo, hi) => (v < 0.5 ? lo + (1 - lo) * v * 2 : 1 + (hi - 1) * (v - 0.5) * 2);
+
   function create(opts) {
     const o = Object.assign({}, DEFAULTS, opts);
+    o.behaviors = Object.assign({}, DEFAULTS.behaviors, opts.behaviors);
     const S = clamp(+o.size || 1, 0.5, 3);
     const root = document.documentElement;
     const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
@@ -88,21 +105,44 @@
       layer.style.top = -y + "px";
     }
 
-    let ink = "#000";
+    // ink: his color. paper: the page behind him, to fill speech bubbles
+    let ink = "#000", paper = "#fff";
     function pickColor() {
+      paper = "#fff";
+      for (const el of [document.body, root]) {
+        const bg = getComputedStyle(el).backgroundColor;
+        if (bg && bg !== "transparent" && !/,\s*0\)$/.test(bg)) { paper = bg; break; }
+      }
       if (o.color) { ink = o.color; return; }
       const el = document.querySelector(o.selector) || document.body;
       ink = getComputedStyle(el).color || "#000";
     }
 
+    // ---- Events ----
+    const listeners = new Map();
+    function emit(name, detail = {}) {
+      for (const fn of listeners.get(name) || []) {
+        try { fn(detail); } catch (e) { setTimeout(() => { throw e; }); } // a broken listener mustn't stop him
+      }
+    }
+
     // ---- Body ----
     // Sizes in px at size 1. The hip is the origin and y grows downward.
     const THIGH = 7 * S, SHIN = 7 * S, LEG = THIGH + SHIN, UPPER = 6.5 * S, FORE = 6.5 * S;
-    const NECK = 11 * S, SHOULDER = 9.5 * S, HEAD_R = 6.5 * S, HEAD_Y = NECK + HEAD_R - 0.5 * S, HEAD_W = HEAD_R;
+    const NECK = 11 * S, SHOULDER = 9.5 * S;
     const LW = Math.max(1.5, 2 * S); // line width
     const G = 2200, WALK = 30 * S;
-    const TIGHT = LEG + HEAD_Y + HEAD_R + 4 * S; // least room over a line he can stand in
-    const LEDGE_GAP = Math.ceil(HEAD_W) + 4 * S; // where he stands below a ledge: head clear of its letters
+    // The head can change size while he runs (a picture head is bigger), so
+    // these are worked out again when it does
+    let HS, HEAD_R, HEAD_Y, HEAD_W, TIGHT, LEDGE_GAP;
+    function sizeHead() {
+      HS = clamp(+o.headSize || (o.head ? 1.6 : 1), 0.6, 2.5);
+      HEAD_R = HEAD_W = 6.5 * S * HS;
+      HEAD_Y = NECK + HEAD_R - 0.5 * S;
+      TIGHT = LEG + HEAD_Y + HEAD_R + 4 * S; // least room over a line he can stand in
+      LEDGE_GAP = Math.ceil(HEAD_W) + 4 * S; // where he stands below a ledge: head clear of its letters
+    }
+    sizeHead();
 
     // ---- Ground: the real top of every letter, in page coordinates ----
     // The browser only gives a box per character, whose top sits above the
@@ -301,24 +341,39 @@
       blinkT: 3, lastMove: -99, lastNotice: -99, lookAt: null,
       gaze: 0, watchUntil: 0, watchNext: 0, floorT: 0, heldT: 0,
       ikH: 0, ikT: 0, ikG: null, ikV: null, gt: null, blend: null, lastP: null, lastPT: -9,
+      // What drives his choices: tired builds up as he walks and goes as he
+      // rests; platT is how long he's been on this line, and he gets bored of it
+      tired: 0, platT: 0, task: null, bubble: null, headPt: null,
     };
+
+    // The energy and adventure options, moved by how tired and bored he is
+    const energy = () => clamp(o.energy - 0.45 * s.tired, 0, 1);
+    const adventure = () => clamp(o.adventure + clamp((s.platT - 25) / 80, 0, 0.35), 0, 1);
+    const can = (b) => o.behaviors[b] !== false;
 
     function setMode(m) {
       // Remember the pose he's in, to ease out of it
       s.blend = s.lastP && s.t - s.lastPT < 0.1 ? s.lastP : null;
+      const was = s.mode;
       s.mode = m;
       s.modeT = 0;
+      if (was !== m) emit("mode", { mode: m, was });
     }
-    function stand(p) { s.plat = p; s.y = surface(p, s.x) - LEG; }
+    function stand(p) {
+      if (p !== s.plat) s.platT = 0;
+      s.plat = p;
+      s.y = surface(p, s.x) - LEG;
+    }
     function edgeX(p, dir) { return dir > 0 ? p.r - 6 * S : p.l + 6 * S; } // seat: hips well onto the last letter
-    function idle(kind, dur) { setMode("idle"); s.kind = kind; s.timer = dur ?? rand(1.2, 3.5); }
-    function walkOn(dir, dur) { setMode("walk"); if (dir) s.dir = dir; s.timer = dur ?? rand(2, 6); }
-    function sitAtEdge() {
+    function idle(kind, dur) { setMode("idle"); s.kind = kind; s.timer = dur ?? rand(1.2, 3.5) * dial(energy(), 1.8, 0.5); }
+    function walkOn(dir, dur) { setMode("walk"); if (dir) s.dir = dir; s.timer = dur ?? rand(2, 6) * dial(energy(), 0.6, 1.6); }
+    function sitAtEdge(dur) {
       setMode("sit");
       s.x = edgeX(s.plat, s.dir);
       s.y = surface(s.plat, s.x, 2);
       s.intent = null;
-      s.timer = rand(6, 14);
+      s.timer = dur ?? rand(6, 14) * dial(energy(), 1.6, 0.5);
+      emit("sit", { element: s.plat.el });
     }
     function crouchThen(fn, dur = 0.16) { setMode("crouch"); s.timer = dur; s.after = fn; }
     // Jump so the hips reach (tx, ty) after T seconds
@@ -329,17 +384,20 @@
       s.vy = (ty - s.y) / T - 0.5 * G * T;
       if (Math.abs(s.vx) > 5) s.dir = Math.sign(s.vx);
       s.target = target;
+      emit("jump");
     }
     function fallFree() { setMode("air"); s.plat = null; s.target = null; s.intent = null; }
 
     function choose() {
       const fl = s.plat && s.plat.floor;
       if (reduce) { idle("stand", Infinity); return; }
-      // At the bottom of the page he looks about for a bit, then heads back up
+      // At the bottom of the page he looks about for a bit, then heads back up.
+      // This one ignores the jump option, or he'd be stuck down there.
       if (fl && s.t > s.floorT && tryLeapUp()) return;
-      if (chance(fl ? 0.3 : 0.16) && tryClimb()) return;
-      if (chance(fl ? 0.25 : 0.08) && tryJumpUp()) return;
-      if (s.mode === "walk" || chance(0.35)) { idle(chance(0.5) ? "stand" : "look"); return; }
+      const adv = dial(adventure(), 0.15, 2.2);
+      if (can("climb") && chance((fl ? 0.3 : 0.16) * adv) && tryClimb()) return;
+      if (can("jump") && chance((fl ? 0.25 : 0.08) * adv) && tryJumpUp()) return;
+      if (s.mode === "walk" || chance(clamp(0.35 * dial(energy(), 2.2, 0.3), 0, 0.9))) { idle(chance(0.5) ? "stand" : "look"); return; }
       walkOn(chance(0.4) ? -s.dir : s.dir);
     }
 
@@ -347,12 +405,18 @@
 
     function atEdge() {
       const p = s.plat;
+      emit("edge", { element: p.el || null });
+      if (s.task && s.task.kind === "sit") { sitAtEdge(s.task.dur); done(true); return; }
+      if (s.task) { idle("look", 0.3); return; } // off course: the task works it out again
       if (p.floor) { s.dir *= -1; idle("look", rand(0.6, 1.4)); return; }
-      if (chance(0.3) && tryClimbDown()) return;
-      const r = Math.random();
-      if (r < 0.4) sitAtEdge();
-      else if (r < 0.75) { s.dir *= -1; idle("look", rand(0.6, 1.4)); }
-      else crouchThen(() => { fallFree(); s.vx = s.dir * rand(60, 110); s.vy = -rand(260, 380); }); // hop off
+      const adv = dial(adventure(), 0.15, 2.2);
+      if (can("climb") && chance(0.3 * adv) && tryClimbDown()) return;
+      // Sit, turn round or hop off, weighted by his mood
+      const w = [can("sit") ? 0.4 * dial(energy(), 1.6, 0.4) : 0, 0.35, can("hopOff") ? 0.25 * adv : 0];
+      let r = Math.random() * (w[0] + w[1] + w[2]);
+      if ((r -= w[0]) < 0) sitAtEdge();
+      else if ((r -= w[1]) < 0) { s.dir *= -1; idle("look", rand(0.6, 1.4)); }
+      else crouchThen(() => { fallFree(); s.vx = s.dir * rand(60, 110); s.vy = -rand(260, 380); emit("jump"); }); // hop off
     }
 
     // ---- Climbing onto the line above, from just past the end of it ----
@@ -427,6 +491,7 @@
       c.T = c.keys[c.keys.length - 1].t;
       setMode("climb");
       s.plat = null;
+      emit("climb", { direction: c.down ? "down" : "up", element: c.p.el || null });
       climb(); // set the first pose now, so the next frame has one
     }
     function climb() {
@@ -508,7 +573,7 @@
     // ---- Cursor ----
     // Turn to look at the cursor when it comes close
     function notice() {
-      if (ptr.sx == null || s.t - s.lastNotice < 8 || s.t - s.lastMove > 1) return false;
+      if (!can("cursor") || s.task || ptr.sx == null || s.t - s.lastNotice < 8 || s.t - s.lastMove > 1) return false;
       if (!cursorNear(110)) return false;
       s.lastNotice = s.t;
       s.dir = ptr.sx + scrollX >= s.x ? 1 : -1;
@@ -528,7 +593,7 @@
       if (s.lookAt && s.t > s.lookAt.until) s.lookAt = null;
       let tx = null, ty;
       if (s.lookAt) { tx = s.lookAt.x; ty = s.lookAt.y; }
-      else if (calm && !reduce && ptr.sx != null && s.t - s.lastMove < 4) {
+      else if (calm && !reduce && can("cursor") && ptr.sx != null && s.t - s.lastMove < 4) {
         const px = ptr.sx + scrollX, py = ptr.sy + scrollY;
         if (Math.hypot(px - s.x, py - (s.y - HEAD_Y)) < 260) {
           if (s.t > s.watchUntil && s.t > s.watchNext && chance(dt * 0.5)) {
@@ -556,6 +621,12 @@
       s.t += dt;
       s.modeT += dt;
       if ((s.blinkT -= dt) < -0.13) s.blinkT = rand(2, 6);
+      if (s.bubble && s.t > s.bubble.until) { const b = s.bubble; s.bubble = null; b.resolve(); }
+      // Walking tires him out over about a minute; sitting is the quickest rest
+      if (s.mode === "walk") s.tired = Math.min(1, s.tired + dt / 60);
+      else if (s.mode === "sit") s.tired = Math.max(0, s.tired - dt / 12);
+      else if (s.mode === "idle") s.tired = Math.max(0, s.tired - dt / 40);
+      if (s.plat) s.platT += dt;
       gaze(dt);
       switch (s.mode) {
         case "none": return;
@@ -576,8 +647,111 @@
         case "walk": return walk(dt);
         case "idle":
           s.timer -= dt;
+          if (s.task && !s.task.busy) { runTask(); return; }
           if (s.kind !== "look" && notice()) return;
-          if (s.timer <= 0) choose();
+          if (s.timer <= 0) {
+            if (s.task && s.task.kind === "wave") done(true);
+            choose();
+          }
+          return;
+      }
+    }
+
+    // ---- Things you ask him to do ----
+    // One at a time. A task waits until he's standing on a line, then takes
+    // over from his own choices until it's done. Anything that gets in the
+    // way (being picked up, a new task) ends it with false.
+    function done(ok) {
+      const t = s.task;
+      if (!t) return;
+      s.task = null;
+      t.resolve(ok);
+    }
+    function ask(kind, extra) {
+      done(false);
+      if (dead || (reduce && kind !== "say")) return Promise.resolve(false);
+      return new Promise((resolve) => {
+        s.task = Object.assign({ kind, resolve, tries: 0 }, extra);
+        if (s.mode === "held" || s.mode === "none") { done(false); return; }
+        if (s.mode === "sit") {
+          if (kind === "sit") { if (extra.dur) s.timer = extra.dur; done(true); return; }
+          getUp();
+        }
+        if (s.mode === "walk") { s.intent = null; idle("stand", 0.5); }
+        wake();
+      });
+    }
+    function getUp() {
+      s.dir *= -1;
+      s.x += s.dir * 4 * S;
+      stand(s.plat);
+      idle("stand", 0.4);
+    }
+    // Where on the page a target is: the line to stand on and a spot on it
+    function locate(target) {
+      if (typeof target === "string") target = document.querySelector(target);
+      let p = null, want;
+      if (target instanceof Element) {
+        const q = target.getBoundingClientRect(), top = q.top + scrollY, bottom = q.bottom + scrollY;
+        const l = q.left + scrollX, r = q.right + scrollX;
+        p = plats.find((p) => (p.el === target || target.contains(p.el) || p.el.contains(target)) &&
+          p.base > top - 2 && p.y < bottom + 2 && p.r > l && p.l < r) || null;
+        // The middle of the words, for a block (its box is often much wider);
+        // the middle of the element, for a link or the like inside a line
+        want = p && (p.el === target || target.contains(p.el)) ? (p.l + p.r) / 2 : (l + r) / 2;
+      } else if (target && isFinite(target.x)) {
+        want = target.x;
+        const y = isFinite(target.y) ? target.y : s.y;
+        let best = Infinity;
+        for (const q of plats) {
+          if (want < q.l || want > q.r) continue;
+          const d = Math.abs(q.y - y);
+          if (d < best) { best = d; p = q; }
+        }
+      }
+      if (!p) return null;
+      // The nearest spot with room to stand
+      const x0 = clamp(want, p.l + 8, p.r - 8);
+      for (let d = 0; d < p.r - p.l; d += 4) {
+        for (const x of d ? [x0 - d, x0 + d] : [x0]) if (x > p.l + 6 && x < p.r - 6 && roomy(p, x)) return { p, x };
+      }
+      return null;
+    }
+    // Called whenever he's standing about with a task: starts or carries on with it
+    function runTask() {
+      const t = s.task, p = s.plat;
+      if (++t.tries > 6) { done(false); return; }
+      switch (t.kind) {
+        case "walkTo": {
+          const at = locate(t.target);
+          if (!at) { done(false); return; }
+          if (at.p === p) {
+            if (Math.abs(at.x - s.x) < 3) { done(true); idle("look", t.stay ?? rand(1.5, 3)); emit("arrive"); return; }
+            t.x = at.x;
+            walkOn(at.x > s.x ? 1 : -1, Infinity);
+            return;
+          }
+          // On another line: jump straight there
+          const ty = surface(at.p, at.x) - LEG, T = clamp(0.42 + Math.hypot(at.x - s.x, ty - s.y) / 1500, 0.45, 1.2);
+          s.dir = at.x >= s.x ? 1 : -1;
+          crouchThen(() => jumpTo(at.x, ty, T, at.p), 0.22);
+          return;
+        }
+        case "sit": {
+          if (p.floor) { done(false); return; }
+          const [lo, hi] = bounds(p);
+          walkOn(hi - s.x < s.x - lo ? 1 : -1, Infinity);
+          return;
+        }
+        case "jump":
+          if (t.jumped) { done(true); return; }
+          t.jumped = true;
+          if (!tryJumpUp()) crouchThen(() => jumpTo(s.x + s.dir * 4 * S, s.y, 0.5, p), 0.2); // a hop on the spot
+          return;
+        case "wave":
+          t.busy = true;
+          idle("wave", t.dur);
+          emit("wave");
           return;
       }
     }
@@ -599,6 +773,13 @@
       s.x += s.dir * WALK * dt;
       s.timer -= dt;
       if (s.intent === "climb" && (s.dir > 0 ? s.x >= s.ax : s.x <= s.ax)) { s.x = s.ax; startClimb(); return; }
+      const t = s.task;
+      if (t && t.kind === "walkTo" && t.x != null && (s.dir > 0 ? s.x >= t.x : s.x <= t.x)) {
+        s.x = t.x;
+        t.x = null;
+        idle("stand", 0.1); // the next look at the task finds him there
+        return;
+      }
       const [lo, hi] = bounds(p);
       if (s.dir > 0 ? s.x >= hi : s.x <= lo) { s.x = clamp(s.x, lo, hi); atEdge(); return; }
       // Text right above his head: drop through to the next line with room
@@ -610,12 +791,10 @@
     function sit(dt) {
       s.timer -= dt;
       if (s.timer > 0 || reduce) return;
-      if (chance(0.45)) {
-        s.dir *= -1;
-        s.x += s.dir * 4 * S;
-        stand(s.plat);
+      if (chance(clamp(0.45 * dial(energy(), 0.6, 1.5), 0, 1))) {
+        getUp();
         walkOn(s.dir, rand(1.5, 4));
-      } else s.timer = rand(6, 14);
+      } else s.timer = rand(6, 14) * dial(energy(), 1.6, 0.5);
     }
 
     // Held by the head: he hangs under the cursor and swings as it moves
@@ -661,6 +840,7 @@
       s.target = null;
       setMode("land");
       s.timer = 0.28;
+      emit("land", { element: p.el || null });
     }
 
     // ---- Poses ----
@@ -677,6 +857,15 @@
         case "walk":
           P.lean = 0.07;
           P.head = [0, 0];
+          break;
+        case "idle":
+          if (s.kind === "wave") {
+            // Front arm out to the side, forearm up beside his head and going
+            // side to side. A bigger head needs the elbow further out.
+            const u = 2.2 - 0.6 * clamp((HS - 1) / 0.6, 0, 1);
+            P.arms[0] = [u, 2.75 + 0.35 * Math.sin(s.modeT * 13) - u];
+            P.head = [-0.4 * S, 0];
+          }
           break;
         case "climb": {
           const c = s.cl, k = c.k, ph = c.ph, stand = { legs: P.legs, arms: P.arms };
@@ -1101,7 +1290,43 @@
       place();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, CH);
-      if (s.mode !== "none") drawGuy();
+      if (s.mode !== "none") { drawGuy(); drawBubble(); }
+    }
+
+    // A speech bubble over his head, its tail pointing at him
+    function drawBubble() {
+      const b = s.bubble, h = s.headPt;
+      if (!b || !h) return;
+      const fs = Math.round(13 * clamp(S, 1, 1.5)), pad = 7, lh = fs * 1.3;
+      ctx.font = `${fs}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+      const lines = [];
+      let line = "";
+      for (const w of b.text.split(/\s+/)) {
+        const t = line ? line + " " + w : w;
+        if (line && ctx.measureText(t).width > 200) { lines.push(line); line = w; } else line = t;
+      }
+      lines.push(line);
+      const bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + pad * 2, bh = lines.length * lh + pad * 2 - (lh - fs);
+      const tipY = h.y - VY - HEAD_R - 3, by = tipY - 7 - bh;
+      const bx = clamp(h.x - bw * 0.35, 4, W - bw - 4);
+      const tx = clamp(h.x, bx + 10, bx + bw - 10);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.roundRect(bx, by, bw, bh, 8);
+      ctx.fillStyle = paper;
+      ctx.fill();
+      ctx.stroke();
+      // The tail, covering the bubble's edge where it joins
+      ctx.beginPath();
+      ctx.moveTo(tx - 5, by + bh - 1);
+      ctx.lineTo(h.x, tipY);
+      ctx.lineTo(tx + 5, by + bh - 1);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.textBaseline = "top";
+      lines.forEach((l, i) => ctx.fillText(l, bx + pad, by + pad + i * lh));
     }
 
     function drawGuy() {
@@ -1154,6 +1379,10 @@
       const gripping = s.mode === "climb";
       if (!gripping) arms(true);
 
+      // Where his head is on the page, for the speech bubble
+      const hp = ctx.getTransform().transformPoint(new DOMPoint(hx, hy));
+      s.headPt = { x: hp.x / dpr, y: hp.y / dpr + VY };
+
       // Head, tipped a little toward whatever he's watching
       ctx.save();
       if (s.gaze) {
@@ -1164,8 +1393,21 @@
       }
       ctx.beginPath();
       ctx.arc(hx, hy, HEAD_R, 0, Math.PI * 2);
-      ctx.stroke();
-      drawEyes(hx, hy);
+      if (headImg) {
+        // The middle square of the picture, in a circle. Not mirrored when he
+        // turns round, so a face or writing reads the right way.
+        ctx.save();
+        ctx.clip();
+        ctx.translate(hx, hy);
+        ctx.scale(s.dir, 1);
+        const iw = headImg.naturalWidth || headImg.width, ih = headImg.naturalHeight || headImg.height, side = Math.min(iw, ih);
+        ctx.drawImage(headImg, (iw - side) / 2, (ih - side) * 0.3, side, side, -HEAD_R, -HEAD_R, HEAD_R * 2, HEAD_R * 2);
+        ctx.restore();
+        ctx.stroke();
+      } else {
+        ctx.stroke();
+        drawEyes(hx, hy);
+      }
       ctx.restore();
 
       if (gripping) arms(false);
@@ -1179,7 +1421,7 @@
       const head = ctx.getTransform().transformPoint(new DOMPoint(hx, hy));
       const headX = head.x / dpr, headY = head.y / dpr + VY;
       if (s.mode === "held") { ex = 0; ey = 0.6 * S; }
-      else if (ptr.sx != null && s.t - s.lastMove < 4) {
+      else if (can("cursor") && ptr.sx != null && s.t - s.lastMove < 4) {
         const dx = ptr.sx + scrollX - headX, dy = ptr.sy + scrollY - headY, d = Math.hypot(dx, dy);
         if (d < 260 && d > 1) {
           const c = Math.cos(-s.rot), sn = Math.sin(-s.rot);
@@ -1216,7 +1458,7 @@
       requestAnimationFrame(frame);
     }
     function still() {
-      return reduce && performance.now() - wokeAt > 600 &&
+      return reduce && !s.bubble && performance.now() - wokeAt > 600 &&
         (s.mode === "sit" || (s.mode === "idle" && s.timer === Infinity && !s.gt?.feet.some((f) => f.up)));
     }
     function frame(now) {
@@ -1255,12 +1497,14 @@
     }
     function grab(x, y) {
       track(x, y);
+      done(false);
       setMode("held");
       Object.assign(s, { plat: null, target: null, intent: null, w: 0, heldT: 0 });
       s.rot = Math.atan2(Math.sin(s.rot), Math.cos(s.rot));
       ptr.hist = [{ x, y, t: performance.now() }];
       ptr.downT = performance.now();
       setCursor("grabbing");
+      emit("grab");
     }
     function drag(x, y) {
       track(x, y);
@@ -1271,6 +1515,7 @@
       fallFree();
       s.vx = clamp(vx, -2500, 2500);
       s.vy = clamp(vy, -2500, 2500);
+      emit("throw", { vx: s.vx, vy: s.vy });
       dragging = null;
       justDragged = true;
       setTimeout(() => { justDragged = false; }, 0);
@@ -1351,10 +1596,24 @@
       let x = p.l + (p.r - p.l) * rand(0.2, 0.6);
       for (let i = 0; i < 20 && !roomy(p, x); i++) x = p.l + (p.r - p.l) * Math.random();
       s.x = x;
-      s.y = Math.min(scrollY, p.y - 60) - LEG - 10;
       s.dir = chance(0.5) ? 1 : -1;
+      if (!can("dropIn")) { stand(p); idle("look", rand(1, 2)); return; }
+      s.y = Math.min(scrollY, p.y - 60) - LEG - 10;
       fallFree();
     }
+
+    // ---- Head picture ----
+    let headImg = null;
+    function setHead(h) {
+      headImg = null;
+      if (!h) return;
+      const img = typeof h === "string" ? Object.assign(new Image(), { src: h }) : h;
+      const ready = () => { if (!dead && o.head === h) { headImg = img; wake(); } };
+      if (img instanceof HTMLImageElement && !(img.complete && img.naturalWidth)) img.addEventListener("load", ready, { once: true });
+      else ready();
+    }
+
+    setHead(o.head);
     start();
     wake();
 
@@ -1366,10 +1625,69 @@
       refresh() { measure(); },
       destroy() {
         dead = true;
+        done(false);
+        if (s.bubble) s.bubble.resolve();
         offs.forEach((off) => off());
         ro.disconnect();
         layer.remove();
+        listeners.clear();
         if (hovering || dragging != null) setCursor("");
+      },
+
+      // Change options while he runs: behaviors, energy, adventure, color,
+      // head, headSize. (size is fixed once he's made.)
+      set(opts = {}) {
+        if (opts.behaviors) Object.assign(o.behaviors, opts.behaviors);
+        for (const k of ["energy", "adventure"]) if (opts[k] != null) o[k] = clamp(+opts[k], 0, 1);
+        if ("color" in opts) { o.color = opts.color; pickColor(); }
+        if ("head" in opts) { o.head = opts.head; setHead(opts.head); }
+        if ("head" in opts || "headSize" in opts) {
+          if ("headSize" in opts) o.headSize = opts.headSize;
+          sizeHead();
+          // No room for the new head where he stands: down to the next line
+          if ((s.mode === "walk" || s.mode === "idle") && !roomy(s.plat, s.x)) fallFree();
+        }
+        wake();
+        return api;
+      },
+
+      // Things to do. Each returns a promise: true once he's done it, false
+      // if he couldn't or something stopped him (being picked up, a new task).
+      // With reduced motion they do nothing and give false, except say().
+      walkTo(target, { stay } = {}) { return ask("walkTo", { target, stay }); }, // an element, a selector, or {x, y} on the page
+      sit(seconds) { return ask("sit", { dur: seconds }); }, // at the nearer end of his line
+      jump() { return ask("jump"); }, // up to a line above if there's one near, or a hop
+      wave(seconds = 1.6) { return ask("wave", { dur: seconds }); },
+      say(text, seconds) {
+        if (s.bubble) s.bubble.resolve();
+        s.bubble = null;
+        text = String(text ?? "").trim();
+        if (!text || dead) { wake(); return Promise.resolve(); }
+        return new Promise((resolve) => {
+          s.bubble = { text, resolve, until: s.t + (seconds ?? clamp(1.2 + text.length * 0.06, 1.8, 7)) };
+          emit("say", { text });
+          wake();
+        });
+      },
+
+      // Events: mode, land, jump, climb, edge, sit, wave, arrive, grab, throw, say
+      on(name, fn) {
+        if (!listeners.has(name)) listeners.set(name, new Set());
+        listeners.get(name).add(fn);
+        return () => api.off(name, fn);
+      },
+      off(name, fn) { listeners.get(name)?.delete(fn); return api; },
+
+      // Where he is and what he's doing
+      state() {
+        return {
+          mode: s.mode === "idle" ? s.kind : s.mode,
+          x: s.x, y: s.y + LEG,
+          element: s.plat?.el || null,
+          facing: s.dir > 0 ? "right" : "left",
+          tired: +s.tired.toFixed(2),
+          busy: !!s.task,
+        };
       },
     };
     return api;
@@ -1401,6 +1719,15 @@
     if (d.reducedMotion) opts.reducedMotion = d.reducedMotion;
     if (d.draggable) opts.draggable = d.draggable !== "false";
     if (d.zIndex) opts.zIndex = d.zIndex;
+    if (d.energy) opts.energy = parseFloat(d.energy);
+    if (d.adventure) opts.adventure = parseFloat(d.adventure);
+    if (d.head) opts.head = d.head;
+    if (d.headSize) opts.headSize = parseFloat(d.headSize);
+    // data-disable="climb, hop-off"
+    if (d.disable) {
+      opts.behaviors = {};
+      for (const b of d.disable.split(/[\s,]+/)) if (b) opts.behaviors[b.replace(/-(\w)/g, (_, c) => c.toUpperCase())] = false;
+    }
     const go = () => littleGuy.init(opts);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", go);
     else go();
