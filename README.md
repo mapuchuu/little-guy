@@ -2,7 +2,7 @@
 
 A stick figure who lives on your webpage.
 
-![little guy walking over bold text, doing a cartwheel, climbing a grappling hook rope, then getting picked up and thrown](demo/walk.gif)
+![little guy doing a cartwheel, climbing a grappling hook rope, getting thrown and tumbling, then jumping up to swing from the cursor](demo/walk.gif)
 
 <a href="https://mapuchuu.github.io/little-guy/demo/"><img src="https://img.shields.io/badge/Try_the_demo-e8590c?style=for-the-badge" alt="Try the demo" height="44"></a>
 
