@@ -181,7 +181,7 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
   <div class="group">
     <div class="label">Head</div>
     <input type="file" accept="image/*" id="face">
-    <div class="buttons" style="margin-top:6px"><button data-do="nohead">Drawn head</button></div>
+    <div class="buttons" style="margin-top:6px"><button data-do="photo">Photo head</button><button data-do="nohead">Drawn head</button></div>
   </div>
   <div class="group">
     <div class="label">Last thing he did</div>
@@ -192,7 +192,8 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
 <script src="../little-guy.js" data-manual defer></script>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
-    const guy = littleGuy.init();
+    // His head is a cut-out photo on a see-through background
+    const guy = littleGuy.init({ head: "head.webp" });
     const panel = document.getElementById("panel");
     if (innerWidth > 1200) panel.open = true; // only where it fits beside the text
 
@@ -203,6 +204,7 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
       sit: () => guy.sit(8),
       say: () => guy.say(hellos[Math.floor(Math.random() * hellos.length)]),
       top: () => guy.walkTo("h1"),
+      photo: () => guy.set({ head: "head.webp" }),
       nohead: () => guy.set({ head: null }),
     };
     panel.addEventListener("click", (e) => {

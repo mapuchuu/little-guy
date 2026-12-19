@@ -32,6 +32,8 @@
     adventure: 0.5, // 0 to 1: how often he climbs, jumps and hops off
     head: null, // an image for his head: a URL, an <img> or a <canvas>
     headSize: null, // head size, 1 is the drawn head. Defaults to 1.6 with an image.
+    headShape: "auto", // "circle": cut the picture into a circle. "cutout": draw it whole, for a head cut out on a see-through background. "auto": cutout if its corners are see-through.
+    everyLine: true, // walks on every line, his head poking up past the one above. false: only where his head fits, dropping through lines set close together.
   };
 
   const rand = (a, b) => a + Math.random() * (b - a);
@@ -313,7 +315,7 @@
       }
       return above === -Infinity ? Infinity : top - (above + 4);
     }
-    const roomy = (p, x) => p.floor || headroom(p, x) >= TIGHT;
+    const roomy = (p, x) => p.floor || headroom(p, x) >= (o.everyLine ? 0 : TIGHT);
 
     // After a layout change, put him back on the same line of the same element
     function rebind() {
@@ -1393,7 +1395,16 @@
       }
       ctx.beginPath();
       ctx.arc(hx, hy, HEAD_R, 0, Math.PI * 2);
-      if (headImg) {
+      if (headImg && headCut) {
+        // A cut-out head: the whole picture, as tall as the head, turning
+        // with him
+        const iw = headImg.naturalWidth || headImg.width, ih = headImg.naturalHeight || headImg.height;
+        const h = HEAD_R * 2, w = (h * iw) / ih;
+        ctx.save();
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(headImg, hx - w / 2, hy - h / 2, w, h);
+        ctx.restore();
+      } else if (headImg) {
         // The middle square of the picture, in a circle. Not mirrored when he
         // turns round, so a face or writing reads the right way.
         ctx.save();
@@ -1603,12 +1614,30 @@
     }
 
     // ---- Head picture ----
-    let headImg = null;
+    let headImg = null, headCut = false;
+    // A picture with see-through corners is a head cut out of its background
+    function seeThrough(img) {
+      try {
+        const c = document.createElement("canvas");
+        c.width = c.height = 8;
+        const x = c.getContext("2d");
+        x.drawImage(img, 0, 0, 8, 8);
+        const d = x.getImageData(0, 0, 8, 8).data;
+        return [0, 7, 56, 63].some((i) => d[i * 4 + 3] < 128);
+      } catch (e) {
+        return false; // a picture from another site can't be read
+      }
+    }
     function setHead(h) {
       headImg = null;
       if (!h) return;
       const img = typeof h === "string" ? Object.assign(new Image(), { src: h }) : h;
-      const ready = () => { if (!dead && o.head === h) { headImg = img; wake(); } };
+      const ready = () => {
+        if (dead || o.head !== h) return;
+        headImg = img;
+        headCut = o.headShape === "cutout" || (o.headShape !== "circle" && seeThrough(img));
+        wake();
+      };
       if (img instanceof HTMLImageElement && !(img.complete && img.naturalWidth)) img.addEventListener("load", ready, { once: true });
       else ready();
     }
@@ -1640,7 +1669,9 @@
         if (opts.behaviors) Object.assign(o.behaviors, opts.behaviors);
         for (const k of ["energy", "adventure"]) if (opts[k] != null) o[k] = clamp(+opts[k], 0, 1);
         if ("color" in opts) { o.color = opts.color; pickColor(); }
-        if ("head" in opts) { o.head = opts.head; setHead(opts.head); }
+        if ("headShape" in opts) o.headShape = opts.headShape;
+        if ("everyLine" in opts) o.everyLine = !!opts.everyLine;
+        if ("head" in opts || "headShape" in opts) { if ("head" in opts) o.head = opts.head; setHead(o.head); }
         if ("head" in opts || "headSize" in opts) {
           if ("headSize" in opts) o.headSize = opts.headSize;
           sizeHead();
@@ -1723,6 +1754,8 @@
     if (d.adventure) opts.adventure = parseFloat(d.adventure);
     if (d.head) opts.head = d.head;
     if (d.headSize) opts.headSize = parseFloat(d.headSize);
+    if (d.headShape) opts.headShape = d.headShape;
+    if (d.everyLine) opts.everyLine = d.everyLine !== "false";
     // data-disable="climb, hop-off"
     if (d.disable) {
       opts.behaviors = {};
