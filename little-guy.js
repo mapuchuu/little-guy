@@ -225,9 +225,96 @@
     // floor: the bottom of the page.
     let plats = [], floor = { floor: true, l: 6, r: 600, y: 600 };
 
-    function measure() {
+    // ---- Measuring the page, without stalling it ----
+    // Reading every letter's box is the slow part: about a microsecond a
+    // letter, so a quarter of a second on a long article. So each element's
+    // lines are kept, with the box, text and position they were measured at.
+    // When the page changes, an element that's the same size with the same
+    // text has only moved, and its lines are shifted along with it. Anything
+    // new or changed near the screen (or near him) is measured straight away;
+    // the rest a few milliseconds at a time while the browser is idle.
+    let cache = new WeakMap(), order = [], queue = [], queued = false;
+    function measureEl(el) {
       const sx = scrollX, sy = scrollY, out = [];
       const range = document.createRange();
+      const lines = [];
+      const lineAt = (base) => {
+        let L = lines.find((L) => Math.abs(L.base - base) < 4);
+        if (!L) lines.push((L = { base, segs: [] }));
+        return L;
+      };
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+        const text = n.textContent;
+        if (!text.trim()) continue;
+        const cs = getComputedStyle(n.parentElement);
+        if (cs.visibility === "hidden") continue;
+        const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        for (let i = 0; i < text.length; ) {
+          const len = text.codePointAt(i) > 0xffff ? 2 : 1;
+          const ch = text.slice(i, i + len);
+          if (!/\s/.test(ch)) {
+            range.setStart(n, i);
+            range.setEnd(n, i + len);
+            const q = range.getClientRects()[0];
+            if (q && q.width > 0.5) {
+              const [asc, fontAsc, runs] = glyph(font, ch);
+              const base = q.top + fontAsc, L = lineAt(base);
+              if (!runs) L.segs.push({ l: q.left + sx, r: q.right + sx, top: base - asc + sy });
+              // The letter's outline, a run at a time, kept inside its box
+              else for (const [a, b, ht] of runs) {
+                const l = Math.max(q.left, q.left + a), r = Math.min(q.right, q.left + b);
+                if (r - l > 0.2) L.segs.push({ l: l + sx, r: r + sx, top: base - ht + sy });
+              }
+            }
+          }
+          i += len;
+        }
+      }
+      // Inline images are ground too
+      for (const img of el.querySelectorAll("img")) {
+        const q = img.getBoundingClientRect();
+        if (!q.width) continue;
+        const L = lines.find((L) => L.base > q.top - 2 && L.base < q.bottom + 6);
+        if (L) L.segs.push({ l: q.left + sx, r: q.right + sx, top: q.top + sy });
+      }
+      for (const L of lines) {
+        if (!L.segs.length) continue;
+        L.segs.sort((a, b) => a.l - b.l);
+        // The line's usual letter height (x-height, mostly): where his feet prefer to go
+        const tops = L.segs.map((g) => g.top).sort((a, b) => a - b);
+        out.push({
+          xh: tops[Math.floor(tops.length * 0.6)],
+          el,
+          l: L.segs[0].l,
+          r: Math.max(...L.segs.map((g) => g.r)),
+          y: tops[0],
+          base: L.base + sy,
+          segs: L.segs,
+        });
+      }
+      return out;
+    }
+    // Lines that have moved by (dx, dy): shift them in place
+    function shift(lines, dx, dy) {
+      for (const p of lines) {
+        p.l += dx; p.r += dx; p.y += dy; p.base += dy; p.xh += dy;
+        for (const g of p.segs) { g.l += dx; g.r += dx; g.top += dy; }
+      }
+    }
+    function remember(el, q) {
+      cache.set(el, { w: q.width, h: q.height, text: el.textContent, x: q.left + scrollX, y: q.top + scrollY, lines: measureEl(el) });
+    }
+    function collect() {
+      plats = [];
+      for (const el of order) { const c = cache.get(el); if (c) for (const p of c.lines) plats.push(p); }
+    }
+    function measure() {
+      const sx = scrollX, sy = scrollY, H = innerHeight;
+      // Near: on screen or a screen either side, or around him
+      const near = (top, bottom) => (bottom > sy - H && top < sy + 2 * H) || (s.plat !== null && bottom > s.y - H && top < s.y + H);
+      order = [];
+      queue = [];
       for (const el of document.querySelectorAll(o.selector)) {
         // Text inside another matched element is measured with that one
         if (el.parentElement && el.parentElement.closest(o.selector)) continue;
@@ -235,64 +322,14 @@
         if (el.closest("details:not([open])") && !el.closest("summary")) continue;
         if (el.checkVisibility && !el.checkVisibility()) continue;
         if (layer.contains(el)) continue;
-        const lines = [];
-        const lineAt = (base) => {
-          let L = lines.find((L) => Math.abs(L.base - base) < 4);
-          if (!L) lines.push((L = { base, segs: [] }));
-          return L;
-        };
-        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-          const text = n.textContent;
-          if (!text.trim()) continue;
-          const cs = getComputedStyle(n.parentElement);
-          if (cs.visibility === "hidden") continue;
-          const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-          for (let i = 0; i < text.length; ) {
-            const len = text.codePointAt(i) > 0xffff ? 2 : 1;
-            const ch = text.slice(i, i + len);
-            if (!/\s/.test(ch)) {
-              range.setStart(n, i);
-              range.setEnd(n, i + len);
-              const q = range.getClientRects()[0];
-              if (q && q.width > 0.5) {
-                const [asc, fontAsc, runs] = glyph(font, ch);
-                const base = q.top + fontAsc, L = lineAt(base);
-                if (!runs) L.segs.push({ l: q.left + sx, r: q.right + sx, top: base - asc + sy });
-                // The letter's outline, a run at a time, kept inside its box
-                else for (const [a, b, ht] of runs) {
-                  const l = Math.max(q.left, q.left + a), r = Math.min(q.right, q.left + b);
-                  if (r - l > 0.2) L.segs.push({ l: l + sx, r: r + sx, top: base - ht + sy });
-                }
-              }
-            }
-            i += len;
-          }
-        }
-        // Inline images are ground too
-        for (const img of el.querySelectorAll("img")) {
-          const q = img.getBoundingClientRect();
-          if (!q.width) continue;
-          const L = lines.find((L) => L.base > q.top - 2 && L.base < q.bottom + 6);
-          if (L) L.segs.push({ l: q.left + sx, r: q.right + sx, top: q.top + sy });
-        }
-        for (const L of lines) {
-          if (!L.segs.length) continue;
-          L.segs.sort((a, b) => a.l - b.l);
-          // The line's usual letter height (x-height, mostly): where his feet prefer to go
-          const tops = L.segs.map((g) => g.top).sort((a, b) => a - b);
-          out.push({
-            xh: tops[Math.floor(tops.length * 0.6)],
-            el,
-            l: L.segs[0].l,
-            r: Math.max(...L.segs.map((g) => g.r)),
-            y: tops[0],
-            base: L.base + sy,
-            segs: L.segs,
-          });
-        }
+        order.push(el);
+        const q = el.getBoundingClientRect(), x = q.left + sx, y = q.top + sy, c = cache.get(el);
+        if (c && c.w === q.width && c.h === q.height && c.text === el.textContent) {
+          if (x !== c.x || y !== c.y) { shift(c.lines, x - c.x, y - c.y); c.x = x; c.y = y; }
+        } else if (near(y, y + q.height)) remember(el, q);
+        else { cache.delete(el); queue.push(el); }
       }
-      plats = out;
+      collect();
       pickColor();
       anchor();
       layer.style.height = "0px";
@@ -301,6 +338,29 @@
       floor = { floor: true, l: 6, r: root.clientWidth - 6, y: docH - 2 };
       rebind();
       wake();
+      if (queue.length && !queued) { queued = true; later(work); }
+    }
+    const later = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 300 }) : setTimeout(fn, 30));
+    // The far-off elements, a few milliseconds at a time
+    function work() {
+      queued = false;
+      if (dead) return;
+      const t0 = performance.now();
+      while (queue.length && performance.now() - t0 < 6) {
+        const el = queue.shift();
+        if (el.isConnected) remember(el, el.getBoundingClientRect());
+      }
+      collect();
+      if (queue.length) { queued = true; later(work); }
+    }
+    // Text that changes without the page changing size (a single-page app
+    // swapping its content, say) is caught here. Many changes at once are
+    // dealt with together on the next frame.
+    let remeasure = false;
+    function soon() {
+      if (remeasure || dead) return;
+      remeasure = true;
+      requestAnimationFrame(() => { remeasure = false; if (!dead) measure(); });
     }
 
     // Height of the ground under x: the tallest letter under his feet,
@@ -1205,6 +1265,16 @@
           if (p.floor) { done(false); return; }
           const [lo, hi] = bounds(p);
           walkOn(hi - s.x < s.x - lo ? 1 : -1, Infinity);
+          return;
+        }
+        case "cartwheel":
+        case "hook":
+        case "sprint": {
+          // Back on his feet after it: done
+          if (t.started) { done(true); return; }
+          const ok = t.kind === "cartwheel" ? tryCartwheel() : t.kind === "hook" ? tryHook() : trySprint(s.dir);
+          if (!ok) { done(false); return; }
+          t.started = true;
           return;
         }
         case "jump":
@@ -2732,9 +2802,11 @@
     }, { passive: true });
     on(motionQuery, "change", wake);
     on(matchMedia("(prefers-color-scheme: dark)"), "change", () => { pickColor(); wake(); });
-    const ro = new ResizeObserver(() => measure());
+    const ro = new ResizeObserver(() => soon());
     ro.observe(document.body);
-    if (document.fonts) document.fonts.ready.then(() => { if (!dead) measure(); });
+    if (document.fonts) document.fonts.ready.then(() => { if (!dead) { cache = new WeakMap(); measure(); } });
+    const mo = new MutationObserver((list) => { if (list.some((m) => !layer.contains(m.target))) soon(); });
+    mo.observe(document.body, { childList: true, characterData: true, subtree: true });
 
     // ---- Start ----
     // He drops in from the top of the screen onto the first line in view.
@@ -2802,13 +2874,14 @@
       pause() { paused = true; },
       resume() { paused = false; wake(); },
       // Measure the text again, after you change the page
-      refresh() { measure(); },
+      refresh() { cache = new WeakMap(); measure(); },
       destroy() {
         dead = true;
         done(false);
         if (s.bubble) s.bubble.resolve();
         offs.forEach((off) => off());
         ro.disconnect();
+        mo.disconnect();
         layer.remove();
         listeners.clear();
         if (hovering || dragging != null) setCursor("");
@@ -2839,6 +2912,9 @@
       walkTo(target, { stay } = {}) { return ask("walkTo", { target, stay }); }, // an element, a selector, or {x, y} on the page
       sit(seconds) { return ask("sit", { dur: seconds }); }, // at the nearer end of his line
       jump() { return ask("jump"); }, // up to a line above if there's one near, or a hop
+      cartwheel() { return ask("cartwheel"); }, // false if there isn't room on his line
+      hook() { return ask("hook"); }, // up to a line too high to jump to. false if there isn't one in reach
+      sprint() { return ask("sprint"); }, // false if his line is too short
       wave(seconds = 1.6) { return ask("wave", { dur: seconds }); },
       say(text, seconds) {
         if (s.bubble) s.bubble.resolve();

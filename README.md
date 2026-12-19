@@ -8,6 +8,8 @@ He walks on the actual tops of the letters, not the boxes around them, so he ste
 
 **[Try the demo](https://mapuchuu.github.io/little-guy/demo/)**
 
+I made him for my own site, [mapuchu.com](https://mapuchu.com), and then pulled him out into this so anyone can put him on theirs.
+
 ## Add him to your site
 
 One line, anywhere in the page:
@@ -142,6 +144,9 @@ guy.say("Over here!");
 | `walkTo(target)` | Walks to an element, a selector, or an `{ x, y }` point on the page. If it's on another line, he jumps there. |
 | `sit(seconds)` | Walks to the nearer end of his line and sits. |
 | `jump()` | Jumps up to a line above, or hops on the spot. |
+| `cartwheel()` | Does a cartwheel, if there's room on his line. |
+| `hook()` | Throws the grappling hook up to a line too high to jump to and climbs it, if there's one in reach. |
+| `sprint()` | Sprints and skids to a stop, if his line is long enough. |
 | `wave(seconds)` | Waves. |
 | `say(text, seconds)` | Shows a speech bubble. |
 
@@ -152,7 +157,7 @@ Also:
 - `set(options)` changes options while he runs, e.g. `guy.set({ head: "me.png", energy: 0.9 })`. Everything but `size` can change.
 - `state()` tells you what he's doing, where he is, which element he's standing on, and how tired he is.
 - `pause()`, `resume()` and `destroy()`.
-- `refresh()` measures the text again. He does this himself when the page resizes or fonts load, so you only need it if you change the page some other way.
+- `refresh()` measures the text again from scratch. He notices when the page resizes, its text changes or fonts load, so you shouldn't need it.
 
 ### Events
 
@@ -171,6 +176,8 @@ The browser gives you a box for each letter, and the top of that box sits well a
 Each foot picks a spot on a letter and stays exactly there while his body passes over it, then lifts, swings over whatever is in the way and lands a stride ahead. His hips ride on a spring, and his knees are worked out from where his hips and feet are.
 
 When he's left alone, he picks what to do next at random each time he finishes something. `energy` and `adventure` set the odds, and how tired and bored he is shifts them as he goes.
+
+Measuring every letter is the slow part, so he measures the text near the screen first and the rest in small pieces while the browser is idle. After that he only measures what changed. On a long article he's ready in about 15 ms on a laptop.
 
 He's drawn on a single canvas that scrolls with the page. Nothing on your page is changed, and he doesn't block clicks except on himself.
 

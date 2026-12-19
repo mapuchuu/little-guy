@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>little guy demo</title>
+<title>little guy: a stick figure who walks on your page's text</title>
+<meta name="description" content="A small stick figure who walks on the tops of the letters on your web page. He climbs, cartwheels, throws a grappling hook and can wear your face. One script tag.">
+<meta property="og:title" content="little guy">
+<meta property="og:description" content="A small stick figure who walks on the text of your web page. One script tag.">
+<meta property="og:image" content="https://mapuchuu.github.io/little-guy/demo/card.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:url" content="https://mapuchuu.github.io/little-guy/demo/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:,">
 <style>
   :root {
@@ -97,6 +106,16 @@
   }
   .panel label { display: flex; align-items: center; gap: 6px; }
   .panel input[type=range] { width: 100%; }
+  /* The one line to copy, near the top */
+  .get { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 14px/1.4 "Helvetica Neue", Arial, sans-serif; }
+  .get code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 8px 10px; font-size: 13px; }
+  .get button, .get a.button {
+    font: inherit; color: inherit; text-decoration: none; white-space: nowrap;
+    background: color-mix(in srgb, var(--ink) 7%, transparent);
+    border: 1px solid var(--rule); border-radius: 6px; padding: 6px 11px; cursor: pointer;
+  }
+  .touch { display: none; }
+  @media (hover: none) { .mouse { display: none; } .touch { display: inline; } }
   .panel .log { color: var(--muted); font-size: 12px; min-height: 1.4em; }
 </style>
 </head>
@@ -104,7 +123,13 @@
 <main>
   <h1>little guy</h1>
   <p>This is a small stick figure who lives on the text of a page. He walks on the tops of the letters. Watch his feet: each one stays put on a letter until he lifts it, and he steps over the tall ones.</p>
-  <p class="note">Move your mouse near him and he looks at you. Pick him up by the head and throw him. Click a line of text to send him there.</p>
+  <p class="note"><span class="mouse">Move your mouse near him and he looks at you. Pick him up by the head and throw him. Click a line of text to send him there.</span><span class="touch">Tap a line of text to send him there. Press on his head and drag to pick him up, then let go to throw him.</span></p>
+  <div class="get">
+    <code id="line">&lt;script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js" defer&gt;&lt;/script&gt;</code>
+    <button id="copy">Copy</button>
+    <a class="button" href="https://github.com/mapuchuu/little-guy">GitHub</a>
+  </div>
+  <div class="get" style="color:var(--muted);font-size:13px">That line puts him on your site. Free to use, MIT license.</div>
 
   <h2>What he does</h2>
   <ul>
@@ -158,12 +183,16 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
     <li>End.</li>
   </ol>
   <p>If you asked your computer for less motion, he sits still on the end of a line and stays there.</p>
+  <p class="note">I'm Matthew Chu. I made him for my own site, <a href="https://mapuchu.com">mapuchu.com</a>, then pulled him out so anyone can use him. The code is on <a href="https://github.com/mapuchuu/little-guy">GitHub</a>.</p>
 </main>
 <details class="panel" id="panel">
   <summary>Play with him</summary>
   <div class="group">
     <div class="label">Ask him to</div>
     <div class="buttons">
+      <button data-do="cartwheel">Cartwheel</button>
+      <button data-do="hook">Grappling hook</button>
+      <button data-do="sprint">Sprint</button>
       <button data-do="wave">Wave</button>
       <button data-do="jump">Jump</button>
       <button data-do="sit">Sit</button>
@@ -190,7 +219,7 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
     <div class="label">Energy</div>
     <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="energy">
     <div class="label">Adventure</div>
-    <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="adventure">
+    <input type="range" min="0" max="1" step="0.05" value="0.7" data-k="adventure">
   </div>
   <div class="group">
     <div class="label">Head</div>
@@ -208,12 +237,16 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
     // His head is a cut-out photo on a see-through background
-    const guy = littleGuy.init({ head: "head.webp" });
+    // A bit more adventurous than the default, so you see more in a short visit
+    const guy = littleGuy.init({ head: "head.webp", adventure: 0.7 });
     const panel = document.getElementById("panel");
     if (innerWidth > 1200) panel.open = true; // only where it fits beside the text
 
     const hellos = ["Hi!", "Hello there.", "Nice page.", "I live here now.", "Hi. I'm the little guy."];
     const acts = {
+      cartwheel: () => guy.cartwheel().then((ok) => ok || guy.say("No room for a cartwheel here.")),
+      hook: () => guy.hook().then((ok) => ok || guy.say("Nothing up high to hook from here.")),
+      sprint: () => guy.sprint().then((ok) => ok || guy.say("This line's too short.")),
       wave: () => guy.wave(),
       jump: () => guy.jump(),
       sit: () => guy.sit(8),
@@ -238,7 +271,7 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
 
     // Click a line of text to send him there
     document.querySelector("main").addEventListener("click", (e) => {
-      if (e.target.closest("pre, a") || String(getSelection())) return;
+      if (e.target.closest("pre, a, .get") || String(getSelection())) return;
       guy.walkTo({ x: e.pageX, y: e.pageY }).then((ok) => {
         const st = guy.state();
         if (!ok && !st.busy && st.mode !== "held") guy.say("Can't fit there.");
@@ -249,6 +282,13 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
     document.querySelector(".bookmarklet").addEventListener("click", (e) => {
       e.preventDefault();
       guy.say("Drag it to your bookmarks bar.");
+    });
+
+    document.getElementById("copy").addEventListener("click", (e) => {
+      navigator.clipboard.writeText(document.getElementById("line").textContent).then(() => {
+        e.target.textContent = "Copied";
+        setTimeout(() => { e.target.textContent = "Copy"; }, 1500);
+      });
     });
 
     // Show what he's up to

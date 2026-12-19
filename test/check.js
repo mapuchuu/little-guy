@@ -17,7 +17,7 @@ export async function load(opts) {
   let src = await (await fetch("/little-guy.js?" + Date.now())).text();
   const hook = "    const api = {";
   if (!src.includes(hook)) throw new Error("check.js: can't find where to hook in");
-  src = src.replace(hook, "    window.__s = s; window.__f = { step, pose, draw, plats: () => plats, floor: () => floor, surface, headroom, roomy, idle, walkOn, tryClimb, tryClimbDown, tryJumpUp, tryLeapUp, tryCartwheel, trySprint, startSkid, trip, tryHook, tryGrabCursor, startHang, letGo, startTumble, startSlide, fidget, fallFree, ptr, THIGH, SHIN, LEG, UPPER, FORE, SHOULDER, HEAD_Y };\n" + hook);
+  src = src.replace(hook, "    window.__s = s; window.__f = { step, pose, draw, measure, plats: () => plats, floor: () => floor, surface, headroom, roomy, idle, walkOn, tryClimb, tryClimbDown, tryJumpUp, tryLeapUp, tryCartwheel, trySprint, startSkid, trip, tryHook, tryGrabCursor, startHang, letGo, startTumble, startSlide, fidget, fallFree, ptr, THIGH, SHIN, LEG, UPPER, FORE, SHOULDER, HEAD_Y };\n" + hook);
   new Function(src)();
   const guy = window.littleGuy.init(opts);
   guy.pause();
