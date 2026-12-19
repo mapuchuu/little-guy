@@ -607,11 +607,13 @@
       }
       return false;
     }
-    function cartwheel() {
+    function cartwheel(dt) {
       const t = s.modeT, p = s.plat;
       if (t < CART_IN || t >= CART_IN + CART_ROLL) {
         s.rot = 0;
-        s.y = surface(p, s.x) - LEG;
+        // Coming out of the star he's higher than standing height: settle
+        // down onto his feet rather than drop in one frame
+        s.y += (surface(p, s.x) - LEG - s.y) * Math.min(1, dt * 16);
         if (t >= CART_IN + CART_ROLL + CART_OUT) idle("stand", rand(0.5, 1));
         return;
       }
@@ -1200,7 +1202,7 @@
         case "held": return held(dt);
         case "hang": return hang(dt);
         case "climb": return climb();
-        case "cartwheel": return cartwheel();
+        case "cartwheel": return cartwheel(dt);
         case "hook": return hooking(dt);
         case "tumble": return tumble(dt);
         case "air": return air(dt);

@@ -4,13 +4,15 @@ A stick figure who lives on your webpage.
 
 ![little guy walking over bold text, doing a cartwheel, climbing a grappling hook rope, then getting picked up and thrown](demo/walk.gif)
 
-[![Try the demo](https://img.shields.io/badge/Try_the_demo-111111?style=for-the-badge)](https://mapuchuu.github.io/little-guy/demo/)
+<a href="https://mapuchuu.github.io/little-guy/demo/"><img src="https://img.shields.io/badge/Try_the_demo-e8590c?style=for-the-badge" alt="Try the demo" height="44"></a>
 
 Fully adjustable behavior, including: walking on the real tops of letters, climbing between lines, throwing grappling hooks, cartwheeling, and ragdolling if thrown. You can also customize him with a PNG of your head.
 
-![The default drawn head next to the same figure with a photo of a face as his head](demo/head-swap.png)
+<img src="demo/options.png" alt="Five versions of him: the default drawn head, a photo of a face as his head, the face with a yellow hard hat, a red figure, and a bigger drawn head" width="700">
 
-![Three variations: a face with a yellow hard hat, a red figure, and a bigger drawn head](demo/custom.png)
+**Put him on any page** with the bookmarklet: drag it from the demo page to your bookmarks bar, then click it on any site. Click it again to take him off.
+
+<a href="https://mapuchuu.github.io/little-guy/demo/#anywhere"><img src="https://img.shields.io/badge/Get_the_bookmarklet-1971c2?style=for-the-badge" alt="Get the bookmarklet" height="44"></a>
 
 Originally made for [mapuchu.com](https://mapuchu.com).
 
@@ -19,8 +21,6 @@ Originally made for [mapuchu.com](https://mapuchu.com).
 ```html
 <script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js" defer></script>
 ```
-
-That's it. One file, no dependencies, 23 KB gzipped.
 
 ## Options
 
