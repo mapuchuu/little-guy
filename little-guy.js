@@ -1512,8 +1512,9 @@
       s.y = hy + HEAD_Y * Math.cos(s.rot);
       if (panic && (s.sweatT -= dt) <= 0) {
         s.sweatT = rand(0.1, 0.22);
-        const side = chance(0.5) ? -1 : 1;
-        puff(hx + side * 4 * S, hy - 3 * S, side * rand(40, 100), -rand(60, 140), 0.6, 1.2);
+        // Flicked off the side of his head, not dotted on his face
+        const side = chance(0.5) ? -1 : 1, half = headImg && headCut ? HEAD_R * (headImg.naturalWidth || headImg.width) / (headImg.naturalHeight || headImg.height) : HEAD_R;
+        puff(hx + side * (half + 1.5 * S), hy - 0.3 * HEAD_R, side * rand(40, 100), -rand(60, 140), 0.6, 1.2);
       }
     }
 
@@ -2471,10 +2472,10 @@
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, W, CH);
       if (s.mode === "none") return;
+      drawParts(); // dust and sweat stay behind him, never dotted on his face
       drawHookBehind();
       drawGuy();
       drawHookFront();
-      drawParts();
       drawStars();
       drawBubble();
     }
@@ -2573,6 +2574,7 @@
     }
 
     function drawGuy() {
+      s.face = null;
       const P = pose();
       s.lastP = P;
       s.lastPT = s.t;
@@ -2606,11 +2608,12 @@
         [hx, hy] = [nx + (hx - nx) * c - (hy - ny) * sn, ny + (hx - nx) * sn + (hy - ny) * c];
       }
       // Arms go behind the head, except when his hands hold on to something
-      // above him or are at his head
+      // above him or are at his head. A cut-out head is drawn over them and
+      // hides them along its own edge, so only a round head needs the hole.
       const shx = sl * SHOULDER, shy = -cl * SHOULDER;
       const arms = (behind) => {
         ctx.save();
-        if (behind) {
+        if (behind && !(headImg && headCut)) {
           ctx.beginPath();
           ctx.rect(-200 * S, -200 * S, 400 * S, 400 * S);
           ctx.arc(hx, hy, HEAD_R + LW / 2, 0, Math.PI * 2, true);
@@ -2626,7 +2629,9 @@
         ctx.stroke();
         ctx.restore();
       };
-      const gripping = ["climb", "hang", "hook"].includes(s.mode) || (s.mode === "air" && s.target === "cursor") ||
+      // With the hook, the rope runs behind a cut-out face, so the hands on it do too
+      const onRope = s.mode === "hook" && headImg && headCut;
+      const gripping = (["climb", "hang", "hook"].includes(s.mode) && !onRope) || (s.mode === "air" && s.target === "cursor") ||
         (s.mode === "idle" && (s.kind === "scratch" || s.kind === "sneeze"));
       if (!gripping) arms(true);
 
@@ -2654,6 +2659,7 @@
         // with him
         const iw = headImg.naturalWidth || headImg.width, ih = headImg.naturalHeight || headImg.height;
         const h = HEAD_R * 2, w = (h * iw) / ih;
+        s.face = { m: ctx.getTransform(), x: hx - w / 2, y: hy - h / 2, w, h }; // where it went, to keep a rope in front off it
         ctx.save();
         ctx.imageSmoothingQuality = "high";
         ctx.drawImage(headImg, hx - w / 2, hy - h / 2, w, h);
@@ -2827,24 +2833,51 @@
     }
     // Where the rope ties on: the far side of the hook's eye
     const eyeOf = (x, y, a) => [x + 8.7 * S * Math.sin(a), y - 8.7 * S * Math.cos(a)];
-    // A rope through points on the page. Kept out of his head.
-    function rope(pts) {
+    // A rope through points on the page, kept out of his head. Behind him
+    // (front false) a cut-out head is drawn over it and hides it along its
+    // own edge. In front, the rope is drawn on a spare canvas and the face's
+    // shape is erased from it. A round head just needs a round hole.
+    let ropeCv = null;
+    function ropeLine(c, pts) {
+      c.strokeStyle = ink;
+      c.lineWidth = Math.max(0.8, S);
+      c.lineCap = c.lineJoin = "round";
+      c.beginPath();
+      c.moveTo(pts[0][0], pts[0][1] - VY);
+      for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1] - VY);
+      c.stroke();
+    }
+    function rope(pts, front) {
+      const cut = headImg && headCut, f = s.face;
+      if (cut && front && f) {
+        if (!ropeCv) ropeCv = document.createElement("canvas");
+        if (ropeCv.width !== cv.width || ropeCv.height !== cv.height) { ropeCv.width = cv.width; ropeCv.height = cv.height; }
+        const r = ropeCv.getContext("2d");
+        r.setTransform(1, 0, 0, 1, 0, 0);
+        r.clearRect(0, 0, ropeCv.width, ropeCv.height);
+        r.setTransform(ctx.getTransform());
+        ropeLine(r, pts);
+        r.globalCompositeOperation = "destination-out";
+        r.setTransform(f.m);
+        r.drawImage(headImg, f.x, f.y, f.w, f.h);
+        r.globalCompositeOperation = "source-over";
+        ctx.save();
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.globalAlpha *= 0.75;
+        ctx.drawImage(ropeCv, 0, 0);
+        ctx.restore();
+        return;
+      }
       ctx.save();
       const h = s.headPt;
-      if (h) {
+      if (h && !cut) {
         ctx.beginPath();
         ctx.rect(0, 0, W, CH);
         ctx.arc(h.x, h.y - VY, HEAD_R + LW / 2, 0, Math.PI * 2, true);
         ctx.clip("evenodd");
       }
-      ctx.strokeStyle = ink;
       ctx.globalAlpha *= 0.75;
-      ctx.lineWidth = Math.max(0.8, S);
-      ctx.lineCap = ctx.lineJoin = "round";
-      ctx.beginPath();
-      ctx.moveTo(pts[0][0], pts[0][1] - VY);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1] - VY);
-      ctx.stroke();
+      ropeLine(ctx, pts);
       ctx.restore();
     }
     // Behind him: the rope he's climbing and the hook it hangs from
@@ -2876,7 +2909,7 @@
       const h = s.hk;
       if (!h || s.mode !== "hook" || h.ph === "rope" || !s.hands) return;
       const k = hookAt(), hand = s.hands[0], [ex, ey] = eyeOf(k.x, k.y, k.a);
-      if (h.ph === "spin") rope([hand, [ex, ey]]);
+      if (h.ph === "spin") rope([hand, [ex, ey]], true);
       else if (h.ph === "throw") {
         // The rope pays out behind the hook in a loose curve
         const mx = (hand[0] + ex) / 2, my = (hand[1] + ey) / 2 + 14 * S, pts = [];
@@ -2884,8 +2917,8 @@
           const t = i / 8, u = 1 - t;
           pts.push([u * u * hand[0] + 2 * u * t * mx + t * t * ex, u * u * hand[1] + 2 * u * t * my + t * t * ey]);
         }
-        rope(pts);
-      } else rope([s.hands[1], hand, [ex, ey]]);
+        rope(pts, true);
+      } else rope([s.hands[1], hand, [ex, ey]], true);
       drawHook(k.x, k.y, k.a);
     }
 
