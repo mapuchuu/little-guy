@@ -16,14 +16,11 @@
 <link rel="icon" href="data:,">
 <style>
   :root {
-    --bg: #fbfaf7;
-    --ink: #1d1c1a;
-    --muted: #6b6760;
-    --rule: #e4e0d8;
-    color-scheme: light dark;
-  }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #171614; --ink: #ecebe7; --muted: #a29e96; --rule: #34322e; }
+    --bg: #fff;
+    --ink: #111;
+    --muted: #666;
+    --rule: #e2e2e2;
+    color-scheme: light;
   }
   body {
     margin: 0;
@@ -122,68 +119,40 @@
 <body>
 <main>
   <h1>little guy</h1>
-  <p>This is a small stick figure who lives on the text of a page. He walks on the tops of the letters. Watch his feet: each one stays put on a letter until he lifts it, and he steps over the tall ones.</p>
-  <p class="note"><span class="mouse">Move your mouse near him and he looks at you. Pick him up by the head and throw him. Click a line of text to send him there.</span><span class="touch">Tap a line of text to send him there. Press on his head and drag to pick him up, then let go to throw him.</span></p>
+  <p>A stick figure who walks on the text of your page.</p>
+  <p class="note"><span class="mouse">Click a line to send him there. Grab his head to throw him.</span><span class="touch">Tap a line to send him there. Drag his head to throw him.</span></p>
   <div class="get">
     <code id="line">&lt;script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js" defer&gt;&lt;/script&gt;</code>
     <button id="copy">Copy</button>
     <a class="button" href="https://github.com/mapuchuu/little-guy">GitHub</a>
   </div>
-  <div class="get" style="color:var(--muted);font-size:13px">That line puts him on your site. Free to use, MIT license.</div>
 
   <h2>What he does</h2>
   <ul>
-    <li>Walks along a line and turns round at the end.</li>
-    <li>Sits on the last letter with his legs hanging over.</li>
-    <li>Climbs up to the line above, or down to the one below.</li>
-    <li>Jumps up between lines, and hops off the end of one.</li>
-    <li>Throws a grappling hook up to a line that's too high to jump to.</li>
-    <li>Does cartwheels, sprints and skids to a stop, and sometimes trips.</li>
-    <li>Jumps up and grabs your cursor if you hold it just over his head.</li>
-    <li>Flops like a ragdoll if you throw him hard.</li>
-    <li>Gets tired after a lot of walking and sits down more.</li>
+    <li>Walks, sits, climbs and jumps between lines.</li>
+    <li>Throws a grappling hook up to lines out of reach.</li>
+    <li>Cartwheels, sprints and sometimes trips.</li>
+    <li>Grabs your cursor if you hold it over his head.</li>
+    <li>Goes ragdoll if you throw him hard.</li>
   </ul>
-  <p>The panel in the corner turns these on and off, and swaps his head.</p>
 
-  <h2>Short and tall letters</h2>
-  <p>He reads the shape of each letter. Small letters are flat ground:</p>
-  <p class="show">sauce, crown, mermaid, vacuum</p>
-  <p>Capitals and tall letters are bumps he steps over:</p>
-  <p class="show">Huge Bold Tall Letters</p>
-  <p>He only stands where his head fits, so lines packed close together are a floor he drops through. A gap of about 40px is enough.</p>
-  <blockquote>Short lines make good ledges.<br>Like this one.<br>And this.</blockquote>
+  <h2>He reads the letters</h2>
+  <p class="show">flat ground, Tall Bumps</p>
+  <blockquote>Short lines.<br>Good ledges.<br>Like this.</blockquote>
 
-  <h2>Putting him on your page</h2>
-  <p>Add one script tag. He walks on headings, paragraphs and list items by default.</p>
-  <pre><code>&lt;script src="little-guy.min.js" defer&gt;&lt;/script&gt;</code></pre>
-  <p>Or pick the elements, color and size yourself:</p>
-  <pre><code>littleGuy.init({
-  selector: "article p, article h2",
-  color: "#c33",
-  size: 1.5,
+  <h2>Set him up</h2>
+  <pre><code>const guy = littleGuy.init({
   head: "me.png",
-  energy: 0.8,
+  color: "#c33",
   behaviors: { hopOff: false },
-});</code></pre>
-  <p>And tell him what to do:</p>
-  <pre><code>const guy = littleGuy.init();
-await guy.walkTo("#signup");
-guy.wave();
-guy.say("Over here!");
-guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
+});
+guy.walkTo("#signup");</code></pre>
+  <p>Everything else is in the <a href="https://github.com/mapuchuu/little-guy#readme">README</a>.</p>
 
-  <h2>Try him on another site</h2>
-  <p>Drag this link to your bookmarks bar: <a class="bookmarklet" href="javascript:(()=>{if(window.littleGuy){littleGuy.destroy();delete window.littleGuy;return}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js';document.body.appendChild(s)})()">little guy</a>. Then open any page and click the bookmark. Click it again to take him off.</p>
-  <p class="note">Some sites don't allow scripts from other places, so he won't show up on those.</p>
+  <h2>Try him anywhere</h2>
+  <p>Drag <a class="bookmarklet" href="javascript:(()=>{if(window.littleGuy){littleGuy.destroy();delete window.littleGuy;return}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js';document.body.appendChild(s)})()">little guy</a> to your bookmarks bar, then click it on any page.</p>
 
-  <h2>A few more lines</h2>
-  <ol>
-    <li>Short item.</li>
-    <li>A longer list item that runs on a bit, so he has room to walk.</li>
-    <li>End.</li>
-  </ol>
-  <p>If you asked your computer for less motion, he sits still on the end of a line and stays there.</p>
-  <p class="note">I'm Matthew Chu. I made him for my own site, <a href="https://mapuchu.com">mapuchu.com</a>, then pulled him out so anyone can use him. The code is on <a href="https://github.com/mapuchuu/little-guy">GitHub</a>.</p>
+  <p class="note">Made by Matthew Chu for <a href="https://mapuchu.com">mapuchu.com</a>. MIT license.</p>
 </main>
 <details class="panel" id="panel">
   <summary>Play with him</summary>
@@ -223,7 +192,6 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
   </div>
   <div class="group">
     <div class="label">Head</div>
-    <div class="label">Upload a photo. One on a see-through background keeps its shape.</div>
     <input type="file" accept="image/*" id="face">
     <div class="buttons" style="margin-top:6px"><button data-do="photo">Photo head</button><button data-do="nohead">Drawn head</button></div>
   </div>
@@ -236,7 +204,6 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
 <script src="../little-guy.js" data-manual defer></script>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
-    // His head is a cut-out photo on a see-through background
     // A bit more adventurous than the default, so you see more in a short visit
     const guy = littleGuy.init({ head: "head.webp", adventure: 0.7 });
     const panel = document.getElementById("panel");

@@ -2480,6 +2480,10 @@
         ctx.restore();
         ctx.stroke();
       } else {
+        // Filled with the page colour, so you can't see through it
+        ctx.fillStyle = paper;
+        ctx.fill();
+        ctx.fillStyle = ink;
         ctx.stroke();
         drawEyes(hx, hy);
       }
@@ -2596,7 +2600,7 @@
       ctx.stroke();
       ctx.restore();
     }
-    // A rope through points on the page. Kept out of his head, which isn't filled in.
+    // A rope through points on the page. Kept out of his head.
     function rope(pts) {
       ctx.save();
       const h = s.headPt;
