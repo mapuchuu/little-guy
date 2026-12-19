@@ -19,7 +19,7 @@ Originally made for [mapuchu.com](https://mapuchu.com).
 ## Install
 
 ```html
-<script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@main/little-guy.min.js" defer></script>
 ```
 
 ## Options
