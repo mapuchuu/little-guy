@@ -116,7 +116,7 @@
 <body>
 <main>
   <h1>little guy</h1>
-  <p>A stick figure who walks on the text of your page.</p>
+  <p id="tagline">Put a little guy on your website. He lives on your text.</p>
   <p class="note"><span class="mouse">Click a line to send him there. Grab his head to throw him.</span><span class="touch">Tap a line to send him there. Drag his head to throw him.</span></p>
   <div class="get">
     <code id="line">&lt;script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@main/little-guy.min.js" defer&gt;&lt;/script&gt;</code>
@@ -179,7 +179,7 @@ guy.walkTo("#signup");</code></pre>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
     // A bit more adventurous than the default, so you see more in a short visit
-    const guy = littleGuy.init({ adventure: 0.7 });
+    const guy = littleGuy.init({ adventure: 0.7, start: "#tagline" });
     const panel = document.getElementById("panel");
     if (innerWidth > 1200) panel.open = true; // only where it fits beside the text
 

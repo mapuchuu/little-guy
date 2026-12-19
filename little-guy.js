@@ -48,6 +48,7 @@
     headSize: null, // head size, 1 is the drawn head. Defaults to 1.6 with an image.
     headShape: "auto", // "circle": cut the picture into a circle. "cutout": draw it whole, for a head cut out on a see-through background. "auto": cutout if its corners are see-through.
     hat: null, // "hardhat" for a little yellow hard hat, or an image (URL, <img> or <canvas>) to sit on his head
+    start: null, // an element (or a selector) for the line he drops onto. Defaults to the first line in view.
     everyLine: true, // walks on every line, his head poking up past the one above. false: only where his head fits, dropping through lines set close together.
   };
 
@@ -3023,7 +3024,10 @@
     function start() {
       measure();
       const inView = plats.filter((p) => p.y - scrollY > 30 && p.y - scrollY < innerHeight * 0.8 && p.r - p.l > 50);
-      const p = inView[0] || plats.find((p) => p.r - p.l > 50) || plats[0];
+      let want = o.start;
+      try { if (typeof want === "string") want = document.querySelector(want); } catch (e) { want = null; }
+      const mine = want && want.contains && plats.find((p) => p.el && (want.contains(p.el) || p.el.contains(want)));
+      const p = mine || inView[0] || plats.find((p) => p.r - p.l > 50) || plats[0];
       if (!p) {
         s.x = W / 2;
         s.y = scrollY - 40;
@@ -3037,11 +3041,14 @@
         return;
       }
       let x = p.l + (p.r - p.l) * rand(0.2, 0.6);
-      for (let i = 0; i < 20 && !roomy(p, x); i++) x = p.l + (p.r - p.l) * Math.random();
+      const top = Math.min(scrollY, p.y - 60) - LEG - 10;
+      // Asked for a line: fall where no line above it is in the way
+      const clear = (x) => !mine || !plats.some((q) => q !== p && q.y < p.y && q.y > top && x > q.l - 10 * S && x < q.r + 10 * S);
+      for (let i = 0; i < 40 && !(roomy(p, x) && clear(x)); i++) x = p.l + (p.r - p.l) * Math.random();
       s.x = x;
       s.dir = chance(0.5) ? 1 : -1;
       if (!can("dropIn")) { stand(p); idle("look", rand(1, 2)); return; }
-      s.y = Math.min(scrollY, p.y - 60) - LEG - 10;
+      s.y = clear(x) ? top : p.y - 40 * S - LEG;
       fallFree();
     }
 

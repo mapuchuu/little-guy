@@ -45,6 +45,7 @@ littleGuy.init({ size: 1.5, head: "me.png", behaviors: { hook: false } });
 | `hat` | none | `"hardhat"`, or an image to sit on his head |
 | `energy` | `0.5` | `0` to `1`. How much he walks |
 | `adventure` | `0.5` | `0` to `1`. How often he climbs, jumps and so on |
+| `start` | first line in view | an element or selector for the line he drops onto |
 | `everyLine` | `true` | `false`: only stands where his head fits |
 | `draggable` | `true` | |
 | `reducedMotion` | `"respect"` | `"ignore"` to move even when the visitor asked for less motion |
