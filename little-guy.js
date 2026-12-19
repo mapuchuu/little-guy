@@ -599,6 +599,11 @@
         if (end < lo + 3 || end > hi - 3) continue;
         // Room overhead for the star all the way along (his head tucks in)
         if ([0, 0.25, 0.5, 0.75, 1].some((k) => headroom(p, s.x + dir * CART_D * k) < CART_H)) continue;
+        // Flat ground where he comes down, or he'd finish the star up on a
+        // capital or a tall letter and then sink off it
+        const land = s.x + dir * CART_D, tops = [];
+        for (let x = land - 12 * S; x <= land + 12 * S; x += 2 * S) tops.push(surface(p, x, 1));
+        if (Math.max(...tops) - Math.min(...tops) > 2.5 * S || inGap(p, land)) continue;
         s.dir = dir;
         setMode("cartwheel");
         s.cartPiv = 0; // starts rolling over his front foot
@@ -836,7 +841,7 @@
       if (lo > hi) return null;
       const x0 = clamp(want, lo, hi);
       for (let d = 0; d <= hi - lo; d += 4) {
-        for (const x of d ? [x0 - d, x0 + d] : [x0]) if (x >= lo && x <= hi && roomy(p, x)) return x;
+        for (const x of d ? [x0 - d, x0 + d] : [x0]) if (x >= lo && x <= hi && roomy(p, x) && !inGap(p, x)) return x;
       }
       return null;
     }
@@ -1334,7 +1339,7 @@
       // The nearest spot with room to stand
       const x0 = clamp(want, p.l + 8, p.r - 8);
       for (let d = 0; d < p.r - p.l; d += 4) {
-        for (const x of d ? [x0 - d, x0 + d] : [x0]) if (x > p.l + 6 && x < p.r - 6 && roomy(p, x)) return { p, x };
+        for (const x of d ? [x0 - d, x0 + d] : [x0]) if (x > p.l + 6 && x < p.r - 6 && roomy(p, x) && !inGap(p, x)) return { p, x };
       }
       return null;
     }
@@ -1404,7 +1409,36 @@
       s.y += (ty - s.y) * Math.min(1, dt * 30);
     }
 
+    // The far side of a gap in the letters just ahead that's wider than a
+    // foot can find letters across, or null
+    const GAP_HOP = 10 * S;
+    function gapAhead(p, x, dir) {
+      if (p.floor) return null;
+      const g = p.segs;
+      let a = -Infinity;
+      for (let i = 0; i + 1 < g.length; i++) {
+        a = Math.max(a, g[i].r);
+        const b = g[i + 1].l;
+        if (b - a < GAP_HOP) continue;
+        // Its near edge within a few px in front of him
+        if (dir > 0 ? a - x > -1 && a - x < 4 * S : x - b > -1 && x - b < 4 * S) return dir > 0 ? b : a;
+      }
+      return null;
+    }
+    // Is x over a gap too wide to stand in?
+    function inGap(p, x) {
+      if (p.floor) return false;
+      let a = -Infinity;
+      for (let i = 0; i + 1 < p.segs.length; i++) {
+        a = Math.max(a, p.segs[i].r);
+        const b = p.segs[i + 1].l;
+        if (b - a >= GAP_HOP && x > a - 2 && x < b + 2) return true;
+      }
+      return false;
+    }
+
     function afterLanding() {
+      if (s.resume != null) { const t = s.resume; s.resume = null; s.impact = 0; walkOn(s.dir, t); return; } // hopped a gap: walk on
       s.intent = null;
       s.impact = 0;
       if (s.plat.floor) s.floorT = s.t + rand(4, 10);
@@ -1432,6 +1466,15 @@
         if (s.timer <= 0) { startSkid(Math.min(left, 24 * S)); return; }
       }
       if (s.dir > 0 ? s.x >= hi : s.x <= lo) { s.x = clamp(s.x, lo, hi); atEdge(); return; }
+      // A gap between words too wide to step across (big headings): hop it
+      const gap = gapAhead(p, s.x, s.dir);
+      if (gap != null) {
+        const tx = gap + s.dir * 5 * S, left = s.timer;
+        if ((s.dir > 0 ? tx < hi : tx > lo) && roomy(p, tx)) {
+          crouchThen(() => { jumpTo(tx, surface(p, tx) - LEG, 0.3 + Math.abs(tx - s.x) / 1500, p); s.resume = left; }, 0.1);
+          return;
+        }
+      }
       // Text right above his head: drop through to the next line with room
       if (!roomy(p, s.x)) { fallFree(); s.vx = s.dir * v; return; }
       if (!s.intent && !s.task && can("trip") && !reduce && chance(dt * (s.run ? 0.06 : 0.012))) { trip(); return; }
@@ -1563,9 +1606,10 @@
     }
     function startTumble(vx) {
       setMode("tumble");
-      const d = Math.sign(vx), sp = Math.min(Math.abs(vx), 950);
+      const d = Math.sign(vx), sp = Math.min(Math.abs(vx), 1100);
       s.dir = d;
-      s.tb = { phase: "flop", d, vx: d * sp * 0.75, vy: -clamp(sp * 0.45, 300, 460), w: d * clamp(sp / 55, 10, 16), hops: 0, max: sp > 800 ? 3 : 2, Q: RAG, T: 0, r0: 0, r1: 0 };
+      // Harder throws: higher first bounce, faster spin, more bounces
+      s.tb = { phase: "flop", d, vx: d * sp * 0.72, vy: -clamp(sp * 0.52, 320, 580), w: d * clamp(sp / 48, 11, 20), hops: 0, max: sp > 850 ? 4 : sp > 620 ? 3 : 2, Q: RAG, T: 0, r0: 0, r1: 0 };
       emit("ragdoll", { speed: Math.round(Math.abs(vx)) });
     }
     function tumble(dt) {
@@ -1595,8 +1639,8 @@
             T.hops++;
             for (let i = 0; i < 4; i++) puff(s.x, gy, rand(-60, 60), -rand(40, 120));
             T.vx *= 0.7;
-            T.vy = -Math.max(T.vy * 0.55, 300 * Math.pow(0.6, T.hops)); // the spin's bumps eat his fall, so bounce on regardless
-            T.w = d * clamp(Math.abs(T.vx) / 40, 4, 14) * rand(0.85, 1.15);
+            T.vy = -Math.max(T.vy * 0.58, 320 * Math.pow(0.62, T.hops)); // the spin's bumps eat his fall, so bounce on regardless
+            T.w = d * clamp(Math.abs(T.vx) / 36, 4, 16) * rand(0.85, 1.15);
             if (Math.abs(T.vx) < 100 || T.hops > T.max) {
               // Down for the count: settles onto his back or front, whichever is nearer
               const r = Math.atan2(Math.sin(s.rot), Math.cos(s.rot));
@@ -2255,18 +2299,34 @@
         // Stopped: a foot still in the air comes down beside the other one,
         // then a foot left out wide shuffles in under him, so he stands up
         // straight instead of on bent knees
-        if (g.walking) { g.restT = 0; g.shuffles = 0; }
+        if (g.walking) { g.restT = 0; g.shuffles = 0; g.shift = null; }
         g.walking = false;
         g.restT = (g.restT || 0) + dt;
-        if (g.restT > 0.12 && (g.shuffles || 0) < 2 && !g.feet[0].up && !g.feet[1].up) {
+        // Shifting his weight over one foot (see below)
+        if (g.shift != null) {
+          const d = g.shift - s.x, v = 26 * S * dt;
+          s.x += clamp(d, -v, v);
+          if (Math.abs(d) <= v) { g.shift = null; g.restT = 0.12; }
+        }
+        if (g.shift == null && g.restT > 0.12 && (g.shuffles || 0) < 3 && !g.feet[0].up && !g.feet[1].up) {
           const far = Math.abs(g.feet[0].x - s.x) > Math.abs(g.feet[1].x - s.x) ? 0 : 1;
           const f = g.feet[far], other = g.feet[1 - far];
           if (Math.abs(f.x - s.x) > 3.2 * S || Math.abs(f.y - other.y) > 1.5) {
             g.shuffles = (g.shuffles || 0) + 1;
             const side = -Math.sign(other.x - s.x) || Math.sign(f.x - s.x) || 1;
             const [x, y] = footing(p, clamp(s.x + side * 1.8 * S, p.l + 1, p.r - 1), other.y, true);
-            Object.assign(f, { up: true, settle: true, fx: f.x, fy: f.y, tx: x, ty: y, s0: 0, k: 0, py: f.y });
-            g.restT = 0;
+            if (Math.abs(x - s.x) > 3.2 * S && Math.abs(other.x - s.x) > 1.5 * S) {
+              // No letter under him to bring it to (he stopped over the space
+              // between words): step it in beside the other foot, and move
+              // his hips over between the two
+              const [x2, y2] = footing(p, clamp(other.x + Math.sign(s.x - other.x) * 2.2 * S, p.l + 1, p.r - 1), other.y, true);
+              Object.assign(f, { up: true, settle: true, fx: f.x, fy: f.y, tx: x2, ty: y2, s0: 0, k: 0, py: f.y });
+              g.shift = (other.x + x2) / 2;
+              g.restT = 0;
+            } else {
+              Object.assign(f, { up: true, settle: true, fx: f.x, fy: f.y, tx: x, ty: y, s0: 0, k: 0, py: f.y });
+              g.restT = 0;
+            }
           }
         }
         g.feet.forEach((f, i) => {
@@ -2858,7 +2918,7 @@
       track(x, y);
       done(false);
       setMode("held");
-      Object.assign(s, { plat: null, target: null, intent: null, w: 0, heldT: 0, sweatT: 0, hk: null, tb: null, spin: 0, thrown: false, impact: 0 });
+      Object.assign(s, { plat: null, target: null, intent: null, resume: null, w: 0, heldT: 0, sweatT: 0, hk: null, tb: null, spin: 0, thrown: false, impact: 0 });
       s.rot = Math.atan2(Math.sin(s.rot), Math.cos(s.rot));
       ptr.hist = [{ x, y, t: performance.now() }];
       ptr.downT = performance.now();
@@ -2875,6 +2935,8 @@
       s.thrown = true;
       s.vx = clamp(vx, -2500, 2500);
       s.vy = clamp(vy, -2500, 2500);
+      // A hard throw sends him head over heels
+      if (Math.abs(s.vx) > TUMBLE_MIN * 0.9 && !reduce) { s.spin = Math.PI * 2 * (Math.abs(s.vx) > 1200 ? 2 : 1); s.spinDir = Math.sign(s.vx); }
       emit("throw", { vx: s.vx, vy: s.vy });
       dragging = null;
       justDragged = true;
