@@ -221,10 +221,7 @@ guy.walkTo("#signup");</code></pre>
     // Click a line of text to send him there
     document.querySelector("main").addEventListener("click", (e) => {
       if (e.target.closest("pre, a, .get") || String(getSelection())) return;
-      guy.walkTo({ x: e.pageX, y: e.pageY }).then((ok) => {
-        const st = guy.state();
-        if (!ok && !st.busy && st.mode !== "held") guy.say("Can't fit there.");
-      });
+      guy.walkTo({ x: e.pageX, y: e.pageY });
     });
 
     // The bookmarklet is for other sites; here it would take him off the page

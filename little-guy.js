@@ -809,13 +809,104 @@
       }
       if (!opts.length) return false;
       const h = pick(opts);
-      s.dir = h.ax >= s.x ? 1 : Math.abs(h.ax - s.x) < 4 ? s.dir : -1;
-      s.hk = { p: h.p, A: { x: h.ax, y: h.hy }, ph: "spin", th: 0, w: 0, R: null, flyT: 0.3 + h.rise / 1300 };
+      startHook(h.p, h.ax, h.hy);
+      return true;
+    }
+    function startHook(p, ax, hy) {
+      const rise = s.y + LEG - hy;
+      s.dir = ax >= s.x ? 1 : Math.abs(ax - s.x) < 4 ? s.dir : -1;
+      s.hk = { p, A: { x: ax, y: hy }, ph: "spin", th: 0, w: 0, R: null, flyT: 0.3 + rise / 1300 };
       s.intent = null;
       setMode("hook");
-      s.lookAt = { x: h.ax, y: h.hy, until: s.t + HOOK_SPIN + 1 };
-      emit("hook", { element: h.p.el });
-      return true;
+      s.lookAt = { x: ax, y: hy, until: s.t + HOOK_SPIN + 1 };
+      emit("hook", { element: p.el });
+    }
+
+    // ---- Getting to a line somewhere else ----
+    // One move at a time: hop up or down to a line in reach, climb over the
+    // end of a line just above, or hook one far above. Each move is scored by
+    // how much nearer it gets him, and he takes one of the best. Then he
+    // looks again from wherever he lands.
+    const JUMP_UP = 140 * S, JUMP_SIDE = 200 * S, DROP_SIDE = 260 * S, DROP_MAX = 240 * S;
+    // The spot on p with room to stand that's nearest want, within [lo, hi]
+    function spotNear(p, want, lo, hi) {
+      lo = Math.max(lo, p.l + 8); hi = Math.min(hi, p.r - 8);
+      if (lo > hi) return null;
+      const x0 = clamp(want, lo, hi);
+      for (let d = 0; d <= hi - lo; d += 4) {
+        for (const x of d ? [x0 - d, x0 + d] : [x0]) if (x >= lo && x <= hi && roomy(p, x)) return x;
+      }
+      return null;
+    }
+    function planMove(t) {
+      const g = t.goal, cur = s.plat, gy = surface(g.p, g.x);
+      const cost = (x, y) => Math.abs(y - gy) + 0.5 * Math.abs(x - g.x);
+      const now = cost(s.x, s.y + LEG), [lo, hi] = bounds(cur), moves = [];
+      const add = (m) => {
+        m.score = cost(m.tx, m.ty) + 0.4 * Math.abs(m.from - s.x) + (m.extra || 0);
+        if (m.score < now - 8) moves.push(m);
+      };
+      // Places along his line he could go from
+      const froms = [s.x];
+      for (let x = lo; x <= hi; x += 24) if (Math.abs(x - s.x) > 12 && roomy(cur, x)) froms.push(x);
+      for (const p of plats) {
+        if (p === cur || p.r - p.l < 16) continue;
+        for (const from of froms) {
+          const feet = cur.floor ? cur.y : surface(cur, from), rise = feet - p.y;
+          // A hop up, across, or down
+          if (rise <= JUMP_UP && -rise <= DROP_MAX && (rise <= 18 * S || can("jump"))) {
+            const side = rise > 0 ? JUMP_SIDE : DROP_SIDE, tx = spotNear(p, g.x, from - side, from + side);
+            if (tx != null && !(rise > 18 * S && Math.abs(tx - from) < 25 * S)) add({ kind: "jump", p, from, tx, ty: surface(p, tx) });
+          }
+          // The hook, for a line well above
+          if (rise >= 150 && rise <= 420 && can("hook")) {
+            const k = rise * 0.45, want = clamp(g.x, from - k, from + k);
+            for (let i = 0; i < 6; i++) {
+              const ax = clamp(want + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 14, p.l + 10, p.r - 10);
+              if (Math.abs(ax - from) > k) continue;
+              const hy = surface(p, ax, 1.5), d = ax >= from ? 1 : -1, endX = ax + d * 12 * S;
+              if (endX < p.l + 3 || endX > p.r - 3 || !roomy(p, endX) || !clear(ax, hy - 12 * S, hy + 2 * S, [p])) continue;
+              add({ kind: "hook", p, from, ax, hy, tx: endX, ty: surface(p, endX), extra: rise * 0.5 }); // slow, so only worth it for a big climb
+              break;
+            }
+          }
+        }
+        // Climbing up over the end of a line just above
+        if (!can("climb") || cur.floor) continue;
+        for (const e of [1, -1]) {
+          const edge = e > 0 ? p.r : p.l, xs = edge + e * LEDGE_GAP;
+          if (xs < lo || xs > hi) continue;
+          const hy = surface(p, edge - e * 3, 2), h = surface(cur, xs) - hy;
+          if (h < 22 * S || h > 66 * S || !roomy(p, edge - e * 12 * S) || !roomy(p, edge - e * 4 * S) || !clear(xs, hy - 12 * S, surface(cur, xs) - 1, [p, cur])) continue;
+          const tx = edge - e * 12 * S;
+          add({ kind: "climb", p, from: xs, e, edge, hy, tx, ty: surface(p, tx), extra: -6 });
+        }
+      }
+      if (!moves.length) return null;
+      moves.sort((a, b) => a.score - b.score);
+      const m = pick(moves.filter((o) => o.score < moves[0].score + 45)); // not always the same way
+      m.cur = cur;
+      return m;
+    }
+    function doMove(t, m) {
+      if (m.kind === "climb") {
+        s.cl = { p: m.p, e: m.e, edge: m.edge, xs: m.from, hy: m.hy };
+        if (Math.abs(m.from - s.x) < 3) startClimb();
+        else { walkOn(m.from > s.x ? 1 : -1, Infinity); s.intent = "climb"; s.ax = m.from; }
+        return;
+      }
+      // Walk to where he'll go from first, and do it from there without
+      // planning again (planning again on the way, he'd pace back and forth)
+      if (Math.abs(m.from - s.x) > 6) {
+        t.x = m.from;
+        t.next = m;
+        walkOn(m.from > s.x ? 1 : -1, Infinity);
+        return;
+      }
+      if (m.kind === "hook") { startHook(m.p, m.ax, m.hy); return; }
+      const ty = m.ty - LEG, T = clamp(0.42 + Math.hypot(m.tx - s.x, ty - s.y) / 1500, 0.45, 1.2);
+      s.dir = m.tx >= s.x ? 1 : -1;
+      crouchThen(() => jumpTo(m.tx, ty, T, m.p), 0.2);
     }
     // His front hand on the page, or near enough before he's been drawn
     const handAt = () => (s.hands ? s.hands[0] : [s.x + s.dir * 6 * S, s.y - SHOULDER - UPPER]);
@@ -860,7 +951,7 @@
       // Climbing: hand over hand, quick pulls with a pause between, while the
       // swing dies down (faster the shorter the rope gets)
       h.c += dt * 2 * Math.PI * 2.2;
-      h.L = Math.max(S, h.L - 210 * Math.max(0, Math.sin(h.c)) * dt);
+      h.L = Math.max(S, h.L - (s.task && s.task.kind === "walkTo" ? 320 : 210) * Math.max(0, Math.sin(h.c)) * dt); // quicker when he's headed somewhere
       const damp = 1.4 + 40 / h.L;
       h.pw += (-(G / h.L) * Math.sin(h.phi) - damp * h.pw) * dt;
       h.phi += h.pw * dt;
@@ -1137,7 +1228,10 @@
         case "stumble": return stumble(dt);
         case "idle":
           s.timer -= dt;
-          if (s.task && !s.task.busy) { runTask(); return; }
+          if (s.task && !s.task.busy) {
+            if (s.task.kind !== "walkTo" || s.modeT > 0.15) runTask(); // a moment's pause between moves
+            return;
+          }
           if (QUIET.includes(s.kind) && notice()) return;
           if (s.timer <= 0) {
             if (s.task && s.task.kind === "wave") done(true);
@@ -1245,21 +1339,32 @@
     // Called whenever he's standing about with a task: starts or carries on with it
     function runTask() {
       const t = s.task, p = s.plat;
-      if (++t.tries > 6) { done(false); return; }
+      if (t.kind !== "walkTo" && ++t.tries > 6) { done(false); return; }
       switch (t.kind) {
         case "walkTo": {
-          const at = locate(t.target);
-          if (!at) { done(false); return; }
-          if (at.p === p) {
-            if (Math.abs(at.x - s.x) < 3) { done(true); idle("look", t.stay ?? rand(1.5, 3)); emit("arrive"); return; }
-            t.x = at.x;
-            walkOn(at.x > s.x ? 1 : -1, Infinity);
+          if (!t.goal) {
+            const at = locate(t.target);
+            if (!at) { done(false); return; }
+            t.goal = at;
+            t.until = s.t + 40;
+            t.steps = 0;
+          }
+          const g = t.goal;
+          if (!plats.includes(g.p) || s.t > t.until || t.steps > 14) { done(false); return; } // give up quietly
+          if (g.p === p) {
+            if (Math.abs(g.x - s.x) < 4) { done(true); idle("look", t.stay ?? rand(1.5, 3)); emit("arrive"); return; }
+            t.x = g.x;
+            walkOn(g.x > s.x ? 1 : -1, Infinity);
             return;
           }
-          // On another line: jump straight there
-          const ty = surface(at.p, at.x) - LEG, T = clamp(0.42 + Math.hypot(at.x - s.x, ty - s.y) / 1500, 0.45, 1.2);
-          s.dir = at.x >= s.x ? 1 : -1;
-          crouchThen(() => jumpTo(at.x, ty, T, at.p), 0.22);
+          // Walked over to where he meant to go from: carry on with that
+          const nx = t.next;
+          t.next = null;
+          t.steps++;
+          if (nx && nx.cur === p && plats.includes(nx.p) && Math.abs(nx.from - s.x) < 8) { s.x = nx.from; doMove(t, nx); return; }
+          const m = planMove(t);
+          if (!m) { done(false); return; } // no way there
+          doMove(t, m);
           return;
         }
         case "sit": {
