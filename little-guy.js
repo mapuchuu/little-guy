@@ -486,7 +486,7 @@
       s.timer = dur ?? rand(6, 14) * dial(energy(), 1.6, 0.5);
       emit("sit", { element: s.plat.el });
     }
-    function crouchThen(fn, dur = 0.16) { setMode("crouch"); s.timer = dur; s.after = fn; }
+    function crouchThen(fn, dur = 0.16, kind = null) { setMode("crouch"); s.timer = dur; s.after = fn; s.crouchKind = kind; }
     // Jump so the hips reach (tx, ty) after T seconds
     function jumpTo(tx, ty, T, target) {
       setMode("air");
@@ -1105,8 +1105,10 @@
         let x = ptr.sx + scrollX, y = ptr.sy + scrollY;
         if (!over(x, y)) { x = cx; y = cy; }
         const [hx, hy] = handOffset(0);
-        jumpTo(x - hx, y - hy, 0.3, "cursor");
-      }, 0.2);
+        // Timed so he tops out right at it, slowing as he gets there
+        const rise = Math.max(10 * S, s.y - (y - hy));
+        jumpTo(x - hx, y - hy, clamp(Math.sqrt((2 * rise) / G), 0.22, 0.55), "cursor");
+      }, 0.3, "leap");
       return true;
     }
     function startHang() {
@@ -1516,7 +1518,7 @@
     }
 
     function air(dt) {
-      const prevFeet = s.y + LEG;
+      const prevFeet = s.y + LEG, prevX = s.x;
       s.x += s.vx * dt;
       s.y += s.vy * dt + 0.5 * G * dt * dt; // exact for constant gravity, so jumps land where aimed
       s.vy += G * dt;
@@ -1547,8 +1549,10 @@
       for (const p of cands) {
         if (!p.floor && (s.x < p.l || s.x > p.r)) continue;
         if (!roomy(p, s.x)) continue; // no room to stand: fall through
-        const top = surface(p, s.x);
-        if (prevFeet <= top + 0.5 && feet >= top) { land(p); return; }
+        // Above the line last frame: where he was, or where he is now (coming
+        // out of a dip between words onto the letters, he'd miss it otherwise)
+        const top = surface(p, s.x), was = p.floor ? top : Math.max(top, surface(p, clamp(prevX, p.l, p.r)));
+        if (prevFeet <= was + 0.5 && feet >= top) { land(p); return; }
       }
       if (aimed && s.y > s.target.y + 80) s.target = null; // missed: land anywhere
     }
@@ -1557,15 +1561,16 @@
       s.impact = Math.max(s.impact, s.vy);
       s.spin = 0;
       stand(p);
-      if (s.vy > 1100) { s.vy *= -0.3; s.vx *= 0.5; s.plat = null; return; } // bounce
       // Thrown (not a jump he aimed): he keeps his sideways speed. Too fast to
       // keep his feet, he tumbles; otherwise he skids it off.
       const free = s.thrown && !s.target && !s.task && !reduce, vx = s.vx;
+      const ragdoll = free && Math.abs(vx) > TUMBLE_MIN && can("ragdoll");
+      if (s.vy > 1100 && !ragdoll) { s.vy *= -0.3; s.vx *= 0.5; s.plat = null; return; } // bounce
       s.thrown = false;
       s.vx = s.vy = s.rot = s.w = 0;
       s.target = null;
       emit("land", { element: p.el || null });
-      if (free && Math.abs(vx) > TUMBLE_MIN && can("ragdoll")) { startTumble(vx); return; }
+      if (ragdoll) { startTumble(vx); return; }
       if (free && Math.abs(vx) > SLIDE_MIN && can("slide")) { startSlide(vx); return; }
       setMode("land");
       s.timer = s.landT = clamp(0.16 + s.impact / 3500, 0.2, 0.42);
@@ -1870,6 +1875,15 @@
           break;
         }
         case "crouch":
+          if (s.crouchKind === "leap") {
+            // Winding up for a big jump: sinks deep, arms swinging back
+            const k = smooth(clamp(s.modeT / 0.22, 0, 1));
+            P.legs = mix(CROUCH.legs, [[1.25, 2.2], [1.05, 2.0]], k);
+            P.arms = mix(CROUCH.arms, [[-1.0, 0.35], [-1.25, 0.3]], k);
+            P.lean = CROUCH.lean + 0.15 * k;
+            P.head = [0, 0.6 * S * k];
+            break;
+          }
           P.legs = CROUCH.legs.map((l) => [...l]);
           P.arms = CROUCH.arms.map((a) => [...a]);
           P.lean = CROUCH.lean;
@@ -1931,9 +1945,11 @@
           P.ground = false;
           P.head = [0, 0];
           if (s.target === "cursor") {
-            // Reaching up for it
-            P.legs = [[0.5, 1.0], [0.1, 0.7]];
-            P.arms = [HANG_ARM, [-0.6, 0.4]];
+            // Springs off straight-legged, arm sweeping up to it, and tucks
+            // his legs as he gets there
+            const k = smooth(clamp(s.modeT / 0.24, 0, 1));
+            P.legs = mix([[0.08, 0.05], [-0.12, 0.1]], [[0.5, 1.0], [0.1, 0.7]], k);
+            P.arms = mix([[2.4, 0.1], [-0.5, 0.2]], [HANG_ARM, [-0.6, 0.4]], k);
           } else if (s.spin > 0) {
             P.legs = [[1.2, 2.0], [1.0, 1.9]]; // tucked for the flip
             P.arms = [[1.0, 1.2], [0.8, 1.2]];
