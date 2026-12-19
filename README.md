@@ -4,7 +4,7 @@ Add a little guy to your website, or any page you visit.
 
 ![little guy doing a cartwheel, climbing a grappling hook rope, getting thrown and tumbling, then jumping up to swing from the cursor](demo/walk.gif)
 
-<a href="https://mapuchuu.github.io/little-guy/demo/"><img src="https://img.shields.io/badge/Try_the_demo-e8590c?style=for-the-badge" alt="Try the demo" height="44"></a>
+<a href="https://mapuchuu.github.io/little-guy/demo/"><img src="https://img.shields.io/badge/Try_the_demo-e8590c?style=for-the-badge" alt="Try the demo" height="44"></a> <a href="https://mapuchu.com"><img src="https://img.shields.io/badge/See_it_on_my_portfolio-222222?style=for-the-badge" alt="See it on my portfolio" height="44"></a>
 
 Fully adjustable behavior, including: walking on the real tops of letters, climbing between lines, throwing grappling hooks, cartwheeling, and ragdolling if thrown. You can also customize him with a PNG of your head.
 

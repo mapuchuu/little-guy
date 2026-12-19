@@ -1,7 +1,7 @@
 {
   "name": "@mapuchuu/little-guy",
   "version": "1.2.0",
-  "description": "Add a little guy to your website, or any page you visit. A stick figure who walks on your text.",
+  "description": "A stick figure who walks on your text. Add this little guy to your website, or any page you visit.",
   "main": "little-guy.js",
   "browser": "little-guy.min.js",
   "files": [
@@ -16,11 +16,21 @@
     "url": "git+https://github.com/mapuchuu/little-guy.git"
   },
   "keywords": [
-    "stick figure",
-    "pet",
-    "canvas",
+    "stick-figure",
+    "web-pet",
+    "virtual-pet",
+    "bookmarklet",
+    "easter-egg",
     "animation",
-    "text",
+    "canvas",
+    "procedural-animation",
+    "ragdoll",
+    "physics",
+    "cursor",
+    "typography",
+    "creative-coding",
+    "vanilla-js",
+    "zero-dependency",
     "fun"
   ],
   "author": "Matthew Chu",
