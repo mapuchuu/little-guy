@@ -81,28 +81,25 @@
     overflow-y: auto;
     box-sizing: border-box;
     background: var(--bg);
-    border: 1px solid var(--rule);
-    border-radius: 10px;
-    padding: 10px 14px;
-    font: 14px/1.4 "Helvetica Neue", Arial, sans-serif;
-    box-shadow: 0 4px 16px rgb(0 0 0 / 0.08);
+    border: 1px solid var(--ink);
+    padding: 8px 12px;
+    font: 13px/1.5 ui-monospace, Menlo, monospace;
   }
   .panel:not([open]) { width: auto; }
-  .panel summary { cursor: pointer; font-weight: 700; }
-  .panel .group { margin-top: 12px; }
-  .panel .label { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
-  .panel .buttons { display: flex; flex-wrap: wrap; gap: 6px; }
-  .panel button {
-    font: inherit;
-    color: inherit;
-    background: color-mix(in srgb, var(--ink) 7%, transparent);
-    border: 1px solid var(--rule);
-    border-radius: 6px;
-    padding: 3px 9px;
-    cursor: pointer;
+  .panel summary { cursor: pointer; list-style: none; }
+  .panel summary::-webkit-details-marker { display: none; }
+  .panel[open] summary { margin-bottom: 4px; }
+  .panel p { margin: 10px 0 2px; color: var(--muted); }
+  .panel button, .panel .file {
+    font: inherit; color: inherit; background: none; border: 0; padding: 0;
+    text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
   }
-  .panel label { display: flex; align-items: center; gap: 6px; }
-  .panel input[type=range] { width: 100%; }
+  .panel button:hover, .panel .file:hover { background: var(--ink); color: var(--bg); text-decoration: none; }
+  .panel .file input { display: none; }
+  .panel .checks { display: grid; grid-template-columns: 1fr 1fr; }
+  .panel label { display: flex; align-items: center; gap: 4px; }
+  .panel input[type=checkbox] { margin: 0; accent-color: var(--ink); }
+  .panel input[type=range] { width: 100%; margin: 0; accent-color: var(--ink); }
   /* The one line to copy, near the top */
   .get { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font: 14px/1.4 "Helvetica Neue", Arial, sans-serif; }
   .get code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 8px 10px; font-size: 13px; }
@@ -113,7 +110,7 @@
   }
   .touch { display: none; }
   @media (hover: none) { .mouse { display: none; } .touch { display: inline; } }
-  .panel .log { color: var(--muted); font-size: 12px; min-height: 1.4em; }
+  .panel .log { margin-top: 10px; min-height: 1.5em; font-style: italic; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -155,57 +152,38 @@ guy.walkTo("#signup");</code></pre>
   <p class="note">Made by Matthew Chu for <a href="https://mapuchu.com">mapuchu.com</a>. MIT license.</p>
 </main>
 <details class="panel" id="panel">
-  <summary>Play with him</summary>
-  <div class="group">
-    <div class="label">Ask him to</div>
-    <div class="buttons">
-      <button data-do="cartwheel">Cartwheel</button>
-      <button data-do="hook">Grappling hook</button>
-      <button data-do="sprint">Sprint</button>
-      <button data-do="wave">Wave</button>
-      <button data-do="jump">Jump</button>
-      <button data-do="sit">Sit</button>
-      <button data-do="say">Say hi</button>
-      <button data-do="top">Go to the top</button>
-    </div>
+  <summary>[ play with him ]</summary>
+  <p>do a</p>
+  <div><button data-do="cartwheel">cartwheel</button> <button data-do="hook">hook</button> <button data-do="sprint">sprint</button> <button data-do="jump">jump</button> <button data-do="wave">wave</button> <button data-do="sit">sit</button> <button data-do="say">say hi</button> <button data-do="top">go to top</button></div>
+  <p>head</p>
+  <div><button data-do="nohead">drawn</button> <button data-do="photo">matthew</button> <label class="file" style="display:inline">yours<input type="file" accept="image/*" id="face"></label></div>
+  <p>energy</p>
+  <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="energy">
+  <p>adventure</p>
+  <input type="range" min="0" max="1" step="0.05" value="0.7" data-k="adventure">
+  <p>lets him</p>
+  <div class="checks">
+    <label><input type="checkbox" data-b="climb" checked>climb</label>
+    <label><input type="checkbox" data-b="jump" checked>jump</label>
+    <label><input type="checkbox" data-b="hook" checked>hook</label>
+    <label><input type="checkbox" data-b="cartwheel" checked>cartwheel</label>
+    <label><input type="checkbox" data-b="sprint" checked>sprint</label>
+    <label><input type="checkbox" data-b="trip" checked>trip</label>
+    <label><input type="checkbox" data-b="sit" checked>sit</label>
+    <label><input type="checkbox" data-b="hopOff" checked>hop off</label>
+    <label><input type="checkbox" data-b="fidget" checked>fidget</label>
+    <label><input type="checkbox" data-b="cursor" checked>watch you</label>
+    <label><input type="checkbox" data-b="swing" checked>grab you</label>
+    <label><input type="checkbox" data-b="ragdoll" checked>ragdoll</label>
   </div>
-  <div class="group">
-    <div class="label">Things he does on his own</div>
-    <label><input type="checkbox" data-b="climb" checked> Climb</label>
-    <label><input type="checkbox" data-b="jump" checked> Jump up</label>
-    <label><input type="checkbox" data-b="hook" checked> Grappling hook</label>
-    <label><input type="checkbox" data-b="cartwheel" checked> Cartwheel</label>
-    <label><input type="checkbox" data-b="sprint" checked> Sprint</label>
-    <label><input type="checkbox" data-b="trip" checked> Trip</label>
-    <label><input type="checkbox" data-b="sit" checked> Sit on the edge</label>
-    <label><input type="checkbox" data-b="hopOff" checked> Hop off the end</label>
-    <label><input type="checkbox" data-b="fidget" checked> Fidget</label>
-    <label><input type="checkbox" data-b="cursor" checked> Look at the cursor</label>
-    <label><input type="checkbox" data-b="swing" checked> Grab the cursor</label>
-    <label><input type="checkbox" data-b="ragdoll" checked> Ragdoll when thrown</label>
-  </div>
-  <div class="group">
-    <div class="label">Energy</div>
-    <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="energy">
-    <div class="label">Adventure</div>
-    <input type="range" min="0" max="1" step="0.05" value="0.7" data-k="adventure">
-  </div>
-  <div class="group">
-    <div class="label">Head</div>
-    <input type="file" accept="image/*" id="face">
-    <div class="buttons" style="margin-top:6px"><button data-do="photo">Photo head</button><button data-do="nohead">Drawn head</button></div>
-  </div>
-  <div class="group">
-    <div class="label">Last thing he did</div>
-    <div class="log" id="log"></div>
-  </div>
+  <div class="log" id="log"></div>
 </details>
 
 <script src="../little-guy.js" data-manual defer></script>
 <script>
   document.addEventListener("DOMContentLoaded", () => {
     // A bit more adventurous than the default, so you see more in a short visit
-    const guy = littleGuy.init({ head: "head.webp", adventure: 0.7 });
+    const guy = littleGuy.init({ adventure: 0.7 });
     const panel = document.getElementById("panel");
     if (innerWidth > 1200) panel.open = true; // only where it fits beside the text
 
@@ -261,12 +239,12 @@ guy.walkTo("#signup");</code></pre>
     // Show what he's up to
     const log = document.getElementById("log");
     const name = (el) => (el ? el.tagName.toLowerCase() : "the floor");
-    guy.on("land", (e) => { log.textContent = "Landed on " + name(e.element); });
-    guy.on("climb", (e) => { log.textContent = "Climbed " + e.direction + " to " + name(e.element); });
-    guy.on("sit", () => { log.textContent = "Sat down"; });
-    guy.on("arrive", () => { log.textContent = "Got there"; });
-    guy.on("grab", () => { log.textContent = "Picked up"; });
-    guy.on("throw", () => { log.textContent = "Thrown"; });
+    guy.on("land", (e) => { log.textContent = "landed on " + name(e.element); });
+    guy.on("climb", (e) => { log.textContent = "climbed " + e.direction + " to " + name(e.element); });
+    guy.on("sit", () => { log.textContent = "sat down"; });
+    guy.on("arrive", () => { log.textContent = "got there"; });
+    guy.on("grab", () => { log.textContent = "picked up"; });
+    guy.on("throw", () => { log.textContent = "thrown"; });
   });
 </script>
 </body>
