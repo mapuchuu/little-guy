@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>little guy: a stick figure who walks on your page's text</title>
-<meta name="description" content="A small stick figure who walks on the tops of the letters on your web page. He climbs, cartwheels, throws a grappling hook and can wear your face. One script tag.">
+<title>little guy: add a little guy to your website, or any page you visit</title>
+<meta name="description" content="A stick figure who walks on the tops of the letters. Add him to your website with one script tag, or to any page you visit with a bookmarklet.">
 <meta property="og:title" content="little guy">
-<meta property="og:description" content="A small stick figure who walks on the text of your web page. One script tag.">
+<meta property="og:description" content="Add a little guy to your website, or any page you visit.">
 <meta property="og:image" content="https://mapuchuu.github.io/little-guy/demo/card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -116,14 +116,15 @@
 <body>
 <main>
   <h1>little guy</h1>
-  <p id="tagline">Put a little guy on your website. He lives on your text.</p>
+  <p id="tagline">Add a little guy to your website, or any page you visit.</p>
   <p class="note"><span class="mouse">Click a line to send him there. Grab his head to throw him.</span><span class="touch">Tap a line to send him there. Drag his head to throw him.</span></p>
+  <p class="note">On your website: paste this one line.</p>
   <div class="get">
     <code id="line">&lt;script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@main/little-guy.min.js" defer&gt;&lt;/script&gt;</code>
     <button id="copy">Copy</button>
     <a class="button" href="https://github.com/mapuchuu/little-guy">GitHub</a>
   </div>
-  <p class="note" id="anywhere">Try him on any site: drag <a class="bookmarklet button" href="javascript:(()=>{if(window.littleGuy){littleGuy.destroy();delete window.littleGuy;return}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@main/little-guy.min.js';document.body.appendChild(s)})()">little guy</a> to your bookmarks bar, then click it on any page.</p>
+  <p class="note" id="anywhere">On any page you visit: drag <a class="bookmarklet button" href="javascript:(()=>{if(window.littleGuy){littleGuy.destroy();delete window.littleGuy;return}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@main/little-guy.min.js';document.body.appendChild(s)})()">little guy</a> to your bookmarks bar, then click it.</p>
 
   <h2>What he does</h2>
   <ul>

@@ -1,6 +1,6 @@
 # little guy
 
-A stick figure who lives on your webpage.
+Add a little guy to your website, or any page you visit.
 
 ![little guy doing a cartwheel, climbing a grappling hook rope, getting thrown and tumbling, then jumping up to swing from the cursor](demo/walk.gif)
 
@@ -10,13 +10,15 @@ Fully adjustable behavior, including: walking on the real tops of letters, climb
 
 <img src="demo/options.png" alt="Five versions of him: the default drawn head, a photo of a face as his head, the face with a yellow hard hat, a red figure, and a bigger drawn head" width="700">
 
-**Put him on any page** with the bookmarklet: drag it from the demo page to your bookmarks bar, then click it on any site. Click it again to take him off.
+**On any page you visit:** drag the bookmarklet from the demo page to your bookmarks bar, then click it on any site. Click it again to take him off.
 
 <a href="https://mapuchuu.github.io/little-guy/demo/#anywhere"><img src="https://img.shields.io/badge/Get_the_bookmarklet-1971c2?style=for-the-badge" alt="Get the bookmarklet" height="44"></a>
 
 Originally made for [mapuchu.com](https://mapuchu.com).
 
 ## Install
+
+On your website, add one script tag:
 
 ```html
 <script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@main/little-guy.min.js" defer></script>

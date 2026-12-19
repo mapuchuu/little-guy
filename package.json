@@ -1,7 +1,7 @@
 {
   "name": "@mapuchuu/little-guy",
   "version": "1.2.0",
-  "description": "A small stick figure who walks on the text of your web page",
+  "description": "Add a little guy to your website, or any page you visit. A stick figure who walks on your text.",
   "main": "little-guy.js",
   "browser": "little-guy.min.js",
   "files": [
