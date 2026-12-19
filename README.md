@@ -2,7 +2,7 @@
 
 A small stick figure who lives on the text of your web page.
 
-![little guy walking over a line of bold text](demo/walk.gif)
+![little guy walking over bold text, doing a cartwheel, climbing a grappling hook rope, then getting picked up and thrown](demo/walk.gif)
 
 He walks on the actual tops of the letters, not the boxes around them, so he steps up over capitals and down again. He climbs between lines, throws a grappling hook, does cartwheels, and flops over if you throw him too hard. You can give him your own face.
 
