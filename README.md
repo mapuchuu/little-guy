@@ -1,14 +1,18 @@
 # little guy
 
-A stick figure who walks on the text of your web page.
+A stick figure who lives on your webpage.
 
 ![little guy walking over bold text, doing a cartwheel, climbing a grappling hook rope, then getting picked up and thrown](demo/walk.gif)
 
-**[Try the demo](https://mapuchuu.github.io/little-guy/demo/)**
+[![Try the demo](https://img.shields.io/badge/Try_the_demo-111111?style=for-the-badge)](https://mapuchuu.github.io/little-guy/demo/)
 
-He walks on the real tops of the letters, climbs between lines, throws a grappling hook, cartwheels, and goes ragdoll if you throw him. You can give him your face.
+Fully adjustable behavior, including: walking on the real tops of letters, climbing between lines, throwing grappling hooks, cartwheeling, and ragdolling if thrown. You can also customize him with a PNG of your head.
 
-Made for [mapuchu.com](https://mapuchu.com).
+![The default drawn head next to the same figure with a photo of a face as his head](demo/head-swap.png)
+
+![Three variations: a face with a yellow hard hat, a red figure, and a bigger drawn head](demo/custom.png)
+
+Originally made for [mapuchu.com](https://mapuchu.com).
 
 ## Install
 
@@ -38,6 +42,7 @@ littleGuy.init({ size: 1.5, head: "me.png", behaviors: { hook: false } });
 | `head` | none | An image for his head |
 | `headSize` | `1` (`1.6` with an image) | |
 | `headShape` | `"auto"` | `"circle"` or `"cutout"` |
+| `hat` | none | `"hardhat"`, or an image to sit on his head |
 | `energy` | `0.5` | `0` to `1`. How much he walks |
 | `adventure` | `0.5` | `0` to `1`. How often he climbs, jumps and so on |
 | `everyLine` | `true` | `false`: only stands where his head fits |
@@ -69,7 +74,15 @@ Also `set(options)`, `state()`, `pause()`, `resume()`, `refresh()`, `destroy()`.
 
 ## How it works
 
-He draws each letter off screen and scans where the ink starts, so he knows the real shape of the text. His feet stay planted on the letters while he walks. He picks what to do next at random, weighted by `energy`, `adventure` and how tired he is. He's drawn on one canvas over the page and doesn't change anything on it.
+**Measuring the text.** A `TreeWalker` visits the text nodes in each matching element, and `Range.getClientRects()` gives each glyph's box. Glyph boxes are font-metric boxes, not ink, so each `(font, character)` pair is also drawn once at 4x on an offscreen canvas. The alpha channel is scanned column by column for the first pixel with ink. That gives a height profile above the baseline, which is cached per glyph. Each line becomes a platform: `{ l, r, y, base, segs: [{ l, r, top }] }`, where `segs` are runs of roughly equal ink height. Platforms are cached per element in a `WeakMap`, keyed on its size and text. An element that only moved has its platforms shifted. Elements within a screen of the viewport are measured right away, and the rest in 6 ms slices from `requestIdleCallback`. A `ResizeObserver` and a `MutationObserver` schedule a re-measure for the next frame, and `document.fonts.ready` clears the cache.
+
+**Walking.** Each foot is either planted at a fixed page coordinate on the ink surface or swinging. A swing goes from the lift point to a target one stride ahead, arcing over the highest ink in between. The hip height is a damped spring tracking the surface under him. Knees come from two-bone IK (law of cosines) between the hip and the planted foot.
+
+**Deciding.** He's a state machine (`walk`, `idle`, `sit`, `climb`, `air`, `hook`, `cartwheel`, `held`, `tumble`, …). When a state ends, the next one is a weighted random pick. `energy` and `adventure` scale those weights, and fatigue and boredom (time on the same line) shift them as he goes. Each behavior is gated by `behaviors`. Calls like `walkTo()` queue a task that takes over until it resolves.
+
+**Physics.** Jumps are ballistic, with the flight time solved so the arc lands on the target platform. A throw takes its velocity from the last 80 ms of pointer movement. On landing, horizontal speed picks the outcome: under 70 px/s he lands, above that he slides, and above 560 px/s he ragdolls.
+
+**Drawing.** One canvas, absolutely positioned in the document so it scrolls with the page, scaled by `devicePixelRatio`, with `pointer-events: none`. Grabbing is a hit test against his body from document-level pointer listeners. The loop runs on `requestAnimationFrame` with `dt` capped at 50 ms, and stops when he's still under reduced motion.
 
 ## Building
 

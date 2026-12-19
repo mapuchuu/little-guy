@@ -157,6 +157,8 @@ guy.walkTo("#signup");</code></pre>
   <div><button data-do="cartwheel">cartwheel</button> <button data-do="hook">hook</button> <button data-do="sprint">sprint</button> <button data-do="jump">jump</button> <button data-do="wave">wave</button> <button data-do="sit">sit</button> <button data-do="say">say hi</button> <button data-do="top">go to top</button></div>
   <p>head</p>
   <div><button data-do="nohead">drawn</button> <button data-do="photo">matthew</button> <label class="file" style="display:inline">yours<input type="file" accept="image/*" id="face"></label></div>
+  <p>hat</p>
+  <div><button data-do="nohat">none</button> <button data-do="hardhat">hard hat</button></div>
   <p>energy</p>
   <input type="range" min="0" max="1" step="0.05" value="0.5" data-k="energy">
   <p>adventure</p>
@@ -199,6 +201,8 @@ guy.walkTo("#signup");</code></pre>
       top: () => guy.walkTo("h1"),
       photo: () => guy.set({ head: "head.webp" }),
       nohead: () => guy.set({ head: null }),
+      hardhat: () => guy.set({ hat: "hardhat" }),
+      nohat: () => guy.set({ hat: null }),
     };
     panel.addEventListener("click", (e) => {
       const b = e.target.closest("[data-do]");

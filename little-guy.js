@@ -47,6 +47,7 @@
     head: null, // an image for his head: a URL, an <img> or a <canvas>
     headSize: null, // head size, 1 is the drawn head. Defaults to 1.6 with an image.
     headShape: "auto", // "circle": cut the picture into a circle. "cutout": draw it whole, for a head cut out on a see-through background. "auto": cutout if its corners are see-through.
+    hat: null, // "hardhat" for a little yellow hard hat, or an image (URL, <img> or <canvas>) to sit on his head
     everyLine: true, // walks on every line, his head poking up past the one above. false: only where his head fits, dropping through lines set close together.
   };
 
@@ -2487,9 +2488,44 @@
         ctx.stroke();
         drawEyes(hx, hy);
       }
+      drawHat(hx, hy);
       ctx.restore();
 
       if (gripping) arms(false);
+      ctx.restore();
+    }
+
+    // On top of his head, turning with him
+    function drawHat(hx, hy) {
+      if (!o.hat) return;
+      const top = hy - HEAD_R;
+      ctx.save();
+      if (o.hat === "hardhat") {
+        // A dome, a ridge and a brim that sticks out more at the front
+        // A round head is wider than a cut-out face, so the hat is bigger on it
+        const round = !(headImg && headCut), k = HEAD_R / (round ? 5.9 : 9.5), y = round ? hy - HEAD_R * 0.3 : top + 2.5 * k;
+        ctx.lineWidth = Math.max(0.8, k);
+        ctx.fillStyle = "#f6c90e";
+        ctx.beginPath();
+        ctx.ellipse(hx + 0.3 * k, y, 6.2 * k, 5.2 * k, 0, Math.PI, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(hx + 0.3 * k, y - 5.2 * k);
+        ctx.lineTo(hx + 0.3 * k, y - k);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.roundRect(hx - 7.5 * k, y - 0.6 * k, 16.5 * k, 2 * k, k);
+        ctx.fill();
+        ctx.stroke();
+      } else if (hatImg) {
+        // As wide as his head and a bit, its bottom a little way down his head
+        const iw = hatImg.naturalWidth || hatImg.width, ih = hatImg.naturalHeight || hatImg.height;
+        const w = HEAD_R * 2.3, h = (w * ih) / iw;
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(hatImg, hx - w / 2, top + HEAD_R * 0.45 - h, w, h);
+      }
       ctx.restore();
     }
 
@@ -2869,7 +2905,18 @@
       else ready();
     }
 
+    let hatImg = null;
+    function setHat(h) {
+      hatImg = null;
+      if (!h || h === "hardhat") return wake();
+      const img = typeof h === "string" ? Object.assign(new Image(), { src: h }) : h;
+      const ready = () => { if (!dead && o.hat === h) { hatImg = img; wake(); } };
+      if (img instanceof HTMLImageElement && !(img.complete && img.naturalWidth)) img.addEventListener("load", ready, { once: true });
+      else ready();
+    }
+
     setHead(o.head);
+    setHat(o.hat);
     start();
     wake();
 
@@ -2892,13 +2939,14 @@
       },
 
       // Change options while he runs: behaviors, energy, adventure, color,
-      // head, headSize. (size is fixed once he's made.)
+      // head, headSize, hat. (size is fixed once he's made.)
       set(opts = {}) {
         if (opts.behaviors) Object.assign(o.behaviors, opts.behaviors);
         for (const k of ["energy", "adventure"]) if (opts[k] != null) o[k] = clamp(+opts[k], 0, 1);
         if ("color" in opts) { o.color = opts.color; pickColor(); }
         if ("headShape" in opts) o.headShape = opts.headShape;
         if ("everyLine" in opts) o.everyLine = !!opts.everyLine;
+        if ("hat" in opts) { o.hat = opts.hat; setHat(o.hat); }
         if ("head" in opts || "headShape" in opts) { if ("head" in opts) o.head = opts.head; setHead(o.head); }
         if ("head" in opts || "headSize" in opts) {
           if ("headSize" in opts) o.headSize = opts.headSize;
@@ -2989,6 +3037,7 @@
     if (d.head) opts.head = d.head;
     if (d.headSize) opts.headSize = parseFloat(d.headSize);
     if (d.headShape) opts.headShape = d.headShape;
+    if (d.hat) opts.hat = d.hat;
     if (d.everyLine) opts.everyLine = d.everyLine !== "false";
     // data-disable="climb, hop-off"
     if (d.disable) {
