@@ -2005,10 +2005,15 @@
       const sx = Math.sin(P.lean) * SHOULDER, sy = -Math.cos(P.lean) * SHOULDER;
       switch (s.kind) {
         case "wave": {
-          // Front arm out to the side, forearm up beside his head and going
-          // side to side. A bigger head needs the elbow further out.
-          const u = 2.2 - 0.6 * clamp((HS - 1) / 0.6, 0, 1);
-          P.arms[0] = [u, 2.75 + 0.35 * Math.sin(s.modeT * 13) - u];
+          // Hand up beside his head, clear of it whatever its size, the
+          // elbow out to the side, and the hand going side to side
+          // The highest place his hand can get to that's still clear of his
+          // head (a big head pushes it out and down)
+          const L = (UPPER + FORE) * 0.93, hx = P.head[0] - 0.4 * S, hy = -HEAD_Y, clear = HEAD_R + 3 * S;
+          let a = 2.7;
+          for (; a > 1.3; a -= 0.05) if (Math.hypot(sx + L * Math.sin(a) - hx, sy + L * Math.cos(a) - hy) > clear) break;
+          a += 0.22 * Math.sin(s.modeT * 13) - 0.1;
+          P.arms[0] = reach(sx, sy, sx + L * Math.sin(a), sy + L * Math.cos(a), UPPER, FORE, false);
           P.head = [-0.4 * S, 0];
           break;
         }
