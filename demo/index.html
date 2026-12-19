@@ -62,6 +62,7 @@
   .show { font: 700 30px/1.2 "Helvetica Neue", Arial, sans-serif; margin: 44px 0 30px; }
   blockquote { line-height: 2.4; }
   a { color: inherit; }
+  .bookmarklet { font: 700 15px "Helvetica Neue", Arial, sans-serif; text-decoration: none; border: 1px solid var(--rule); border-radius: 6px; padding: 2px 8px; cursor: grab; }
 
   /* The control panel. Nothing in it is a heading, paragraph or list item,
      so he doesn't walk on it. */
@@ -111,11 +112,13 @@
     <li>Sits on the last letter with his legs hanging over.</li>
     <li>Climbs up to the line above, or down to the one below.</li>
     <li>Jumps up between lines, and hops off the end of one.</li>
-    <li>Drops through a line when there is no room for his head.</li>
-    <li>At the bottom of the page he looks around, then jumps back up.</li>
-    <li>Gets tired after a lot of walking and sits down more, and gets bored of a line he's been on too long.</li>
+    <li>Throws a grappling hook up to a line that's too high to jump to.</li>
+    <li>Does cartwheels, sprints and skids to a stop, and sometimes trips.</li>
+    <li>Jumps up and grabs your cursor if you hold it just over his head.</li>
+    <li>Flops like a ragdoll if you throw him hard.</li>
+    <li>Gets tired after a lot of walking and sits down more.</li>
   </ul>
-  <p>The panel in the corner turns these on and off, and gives him a picture for a head.</p>
+  <p>The panel in the corner turns these on and off, and swaps his head.</p>
 
   <h2>Short and tall letters</h2>
   <p>He reads the shape of each letter. Small letters are flat ground:</p>
@@ -144,6 +147,10 @@ guy.wave();
 guy.say("Over here!");
 guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
 
+  <h2>Try him on another site</h2>
+  <p>Drag this link to your bookmarks bar: <a class="bookmarklet" href="javascript:(()=>{if(window.littleGuy){littleGuy.destroy();delete window.littleGuy;return}const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js';document.body.appendChild(s)})()">little guy</a>. Then open any page and click the bookmark. Click it again to take him off.</p>
+  <p class="note">Some sites don't allow scripts from other places, so he won't show up on those.</p>
+
   <h2>A few more lines</h2>
   <ol>
     <li>Short item.</li>
@@ -168,9 +175,16 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
     <div class="label">Things he does on his own</div>
     <label><input type="checkbox" data-b="climb" checked> Climb</label>
     <label><input type="checkbox" data-b="jump" checked> Jump up</label>
+    <label><input type="checkbox" data-b="hook" checked> Grappling hook</label>
+    <label><input type="checkbox" data-b="cartwheel" checked> Cartwheel</label>
+    <label><input type="checkbox" data-b="sprint" checked> Sprint</label>
+    <label><input type="checkbox" data-b="trip" checked> Trip</label>
     <label><input type="checkbox" data-b="sit" checked> Sit on the edge</label>
     <label><input type="checkbox" data-b="hopOff" checked> Hop off the end</label>
+    <label><input type="checkbox" data-b="fidget" checked> Fidget</label>
     <label><input type="checkbox" data-b="cursor" checked> Look at the cursor</label>
+    <label><input type="checkbox" data-b="swing" checked> Grab the cursor</label>
+    <label><input type="checkbox" data-b="ragdoll" checked> Ragdoll when thrown</label>
   </div>
   <div class="group">
     <div class="label">Energy</div>
@@ -180,6 +194,7 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
   </div>
   <div class="group">
     <div class="label">Head</div>
+    <div class="label">Upload a photo. One on a see-through background keeps its shape.</div>
     <input type="file" accept="image/*" id="face">
     <div class="buttons" style="margin-top:6px"><button data-do="photo">Photo head</button><button data-do="nohead">Drawn head</button></div>
   </div>
@@ -228,6 +243,12 @@ guy.on("land", (e) =&gt; console.log("landed on", e.element));</code></pre>
         const st = guy.state();
         if (!ok && !st.busy && st.mode !== "held") guy.say("Can't fit there.");
       });
+    });
+
+    // The bookmarklet is for other sites; here it would take him off the page
+    document.querySelector(".bookmarklet").addEventListener("click", (e) => {
+      e.preventDefault();
+      guy.say("Drag it to your bookmarks bar.");
     });
 
     // Show what he's up to

@@ -1,0 +1,28 @@
+{
+  "name": "little-guy",
+  "version": "1.0.0",
+  "description": "A small stick figure who walks on the text of your web page",
+  "main": "little-guy.js",
+  "browser": "little-guy.min.js",
+  "files": [
+    "little-guy.js",
+    "little-guy.min.js"
+  ],
+  "scripts": {
+    "build": "./build.sh"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mapuchuu/little-guy.git"
+  },
+  "keywords": [
+    "stick figure",
+    "pet",
+    "canvas",
+    "animation",
+    "text",
+    "fun"
+  ],
+  "author": "Matthew Chu",
+  "license": "MIT"
+}

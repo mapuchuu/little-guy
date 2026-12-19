@@ -1,31 +1,57 @@
 # little guy
 
-A small stick figure who walks on the text of your web page.
+A small stick figure who lives on the text of your web page.
 
 ![little guy walking over a line of bold text](demo/walk.gif)
 
-He stands on the actual tops of the letters, not on the boxes around them. Each foot stays planted on a letter until he lifts it, and he lifts it higher to step over capitals and tall letters. He turns round at the end of a line, sits on the edge, climbs up and down between lines, jumps, and drops through. He looks at your cursor when it comes near. You can pick him up by the head and throw him.
+He walks on the actual tops of the letters, not the boxes around them, so he steps up over capitals and down again. He climbs between lines, throws a grappling hook, does cartwheels, and flops over if you throw him too hard. You can give him your own face.
 
-You can give him a picture for a head, turn his habits on and off, and tell him where to go and what to say.
+**[Try the demo](https://mapuchuu.github.io/little-guy/demo/)**
 
-See him on the [demo page](https://mapuchuu.github.io/little-guy/demo/), or open `demo/index.html` in a browser.
+## Add him to your site
 
-## Use
-
-Copy `little-guy.min.js` into your site and add one line:
+One line, anywhere in the page:
 
 ```html
-<script src="little-guy.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/gh/mapuchuu/little-guy@1/little-guy.min.js" defer></script>
 ```
 
-He drops in from the top of the screen and lands on the first line of text he finds.
+Or download `little-guy.min.js` and host it yourself. It's one file with no dependencies, 58 KB (23 KB gzipped).
+
+He drops in from the top of the screen and lands on the first line of text he finds. That's all you need. Everything below is optional.
+
+To try him on any site without changing it, use the bookmarklet on the [demo page](https://mapuchuu.github.io/little-guy/demo/).
+
+## What he does
+
+On his own:
+
+- Walks along a line and turns round at the end
+- Sits on the last letter of a line, legs hanging over
+- Climbs up to the line above or down to the one below
+- Jumps up between lines and hops off the ends
+- Throws a grappling hook up to a line too high to jump to, and climbs the rope
+- Cartwheels, sprints, skids to a stop at the edge and teeters there
+- Trips over his own feet now and then
+- Stretches, scratches, dances, taps his foot, sneezes and yawns while he waits
+- Gets tired after a lot of walking, and bored of a line he's been on too long
+- Jumps back up if he ends up at the bottom of the page
+
+With you:
+
+- Turns to look at your cursor when it comes near
+- Jumps up and grabs the cursor if you hold it just over his head, swings, and flips off
+- Can be picked up by the head. He kicks for a bit, then gives up and hangs there
+- Can be thrown. A hard throw makes him slide along the line, see stars, or flop over like a ragdoll
+- Hops back if you click right next to him
+- Braces himself if you scroll the page hard
 
 ## Options
 
-Set them on the script tag:
+Put them on the script tag:
 
 ```html
-<script src="little-guy.min.js" data-selector="article p, article h2" data-size="1.5" defer></script>
+<script src="little-guy.min.js" data-size="1.5" data-head="me.png" data-disable="hook, cartwheel" defer></script>
 ```
 
 Or start him yourself:
@@ -34,69 +60,99 @@ Or start him yourself:
 <script src="little-guy.min.js" data-manual defer></script>
 <script>
   addEventListener("DOMContentLoaded", () => {
-    littleGuy.init({ selector: "article p, article h2", color: "#c33" });
+    littleGuy.init({ size: 1.5, head: "me.png", behaviors: { hook: false } });
   });
 </script>
 ```
 
 | Option | Data attribute | Default | |
 | --- | --- | --- | --- |
-| `selector` | `data-selector` | headings, `p`, `li`, `blockquote`, `dt`, `dd`, `figcaption` | Which elements he can walk on. |
+| `selector` | `data-selector` | headings, `p`, `li`, `blockquote`, `dt`, `dd`, `figcaption` | Which elements he walks on. |
 | `color` | `data-color` | the text color | Any CSS color. |
-| `size` | `data-size` | `1` | `1` is about 38px tall. From `0.5` to `3`. |
-| `reducedMotion` | `data-reduced-motion` | `"respect"` | If the visitor has asked for less motion, he sits still on the end of a line. Set to `"ignore"` to let him walk anyway. |
-| `draggable` | `data-draggable` | `true` | Set to `false` if he shouldn't be picked up. |
+| `size` | `data-size` | `1` | `1` is about 38px tall. `0.5` to `3`. |
+| `head` | `data-head` | none | A picture for his head. See below. |
+| `headSize` | `data-head-size` | `1`, or `1.6` with a picture | |
+| `headShape` | `data-head-shape` | `"auto"` | `"circle"` or `"cutout"`. See below. |
+| `energy` | `data-energy` | `0.5` | `0` to `1`. Low and he mostly stands and sits. High and he mostly walks. |
+| `adventure` | `data-adventure` | `0.5` | `0` to `1`. How often he climbs, jumps, cartwheels and the rest. |
+| `everyLine` | `data-every-line` | `true` | He walks on every line, his head poking up past the one above. Set to `false` and he only stands where his head fits, dropping through lines set close together. |
+| `behaviors` | `data-disable` | all on | Turn single habits off. See below. |
+| `draggable` | `data-draggable` | `true` | `false` and he can't be picked up. |
+| `reducedMotion` | `data-reduced-motion` | `"respect"` | If the visitor has asked for less motion, he sits still on the end of a line. `"ignore"` lets him move anyway. |
 | `zIndex` | `data-z-index` | `9999` | |
-| `head` | `data-head` | none | A picture for his head: an image URL, an `<img>` or a `<canvas>`. The middle square of it is cut into a circle. |
-| `headSize` | `data-head-size` | `1`, or `1.6` with a picture | How big his head is. A bigger head needs more room between lines. |
-| `energy` | `data-energy` | `0.5` | From `0` to `1`. Low and he mostly stands and sits. High and he mostly walks. |
-| `adventure` | `data-adventure` | `0.5` | From `0` to `1`. How often he climbs, jumps and hops off the end of a line. |
-| `behaviors` | `data-disable` | all on | See below. |
 
-### Behaviors
-
-Each of his habits can be turned off:
+### Your face as his head
 
 ```js
-littleGuy.init({ behaviors: { climb: false, hopOff: false } });
+littleGuy.init({ head: "me.png" });
+```
+
+Any image URL, `<img>` or `<canvas>` works. There are two ways it gets drawn:
+
+- A photo of your head cut out on a see-through background (a PNG or WebP) is drawn whole, keeping its shape. That's what the demo uses.
+- Any other picture has its middle square cut into a circle.
+
+He picks one by checking whether the picture's corners are see-through. Set `headShape` to force one. The head is small, so a tight crop of a face works best.
+
+### Turning things off
+
+```js
+littleGuy.init({ behaviors: { hook: false, cartwheel: false } });
 ```
 
 ```html
-<script src="little-guy.min.js" data-disable="climb, hop-off" defer></script>
+<script src="little-guy.min.js" data-disable="hook, cartwheel" defer></script>
 ```
 
-| Behavior | What it is |
+| Name | What it is |
 | --- | --- |
-| `climb` | Climbs up to the line above and down to the line below. |
-| `jump` | Jumps up to a line above. (From the bottom of the page he always jumps back up, or he'd be stuck there.) |
-| `sit` | Sits on the end of a line. |
-| `hopOff` | Hops off the end of a line. |
-| `cursor` | Turns and looks at the cursor. |
-| `dropIn` | Drops in from the top of the screen at the start. Off, he's standing on the first line already. |
+| `climb` | Climbing up and down between lines |
+| `jump` | Jumping up to a line above |
+| `hook` | The grappling hook |
+| `cartwheel` | Cartwheels |
+| `sprint` | Sprinting, skidding and teetering at the edge |
+| `trip` | Tripping |
+| `sit` | Sitting on the end of a line |
+| `hopOff` | Hopping off the end of a line |
+| `fidget` | Stretching, dancing, sneezing and the rest |
+| `cursor` | Looking at the cursor |
+| `swing` | Grabbing the cursor and swinging |
+| `ragdoll` | Flopping after a hard throw |
+| `slide` | Sliding along the line after a throw |
+| `dizzy` | Seeing stars after a hard landing |
+| `panic` | Kicking when picked up |
+| `startle` | Hopping back from a click |
+| `brace` | Bracing on a hard scroll |
+| `dropIn` | Dropping in from the top at the start. Off, he's already standing on the first line. |
 
 ## Telling him what to do
 
-`littleGuy.init()` returns him:
+`littleGuy.init()` gives you him back:
 
 ```js
 const guy = littleGuy.init();
 
-await guy.walkTo("#signup");  // an element, a selector, or { x, y } on the page
+await guy.walkTo("#signup");
 guy.wave();
 guy.say("Over here!");
 ```
 
-| Method | |
+| | |
 | --- | --- |
-| `walkTo(target, { stay })` | Walks along his line to the target, or jumps to it if it's on another line. `stay` is how many seconds he waits there before going back to his own business. |
-| `sit(seconds)` | Walks to the nearer end of his line and sits on it. |
-| `jump()` | Jumps up to a line above if there's one near, or hops on the spot. |
+| `walkTo(target)` | Walks to an element, a selector, or an `{ x, y }` point on the page. If it's on another line, he jumps there. |
+| `sit(seconds)` | Walks to the nearer end of his line and sits. |
+| `jump()` | Jumps up to a line above, or hops on the spot. |
 | `wave(seconds)` | Waves. |
-| `say(text, seconds)` | Shows a speech bubble over his head. Without `seconds`, it stays up longer for longer text. |
+| `say(text, seconds)` | Shows a speech bubble. |
 
-Each one returns a promise. It gives `true` when he's done it, and `false` if he couldn't (no room for him on that line, say) or something stopped him: being picked up, or another one of these. `say` works alongside the others. With reduced motion, everything but `say` gives `false` straight away.
+Each returns a promise that gives `true` when he's done it, or `false` if he couldn't. That happens when there's no room for him there, or when something stopped him, like being picked up or another request. He does one thing at a time, then goes back to what he was doing. `say` can happen alongside the others.
 
-He does one thing at a time. While he's doing it he doesn't wander off or turn to look at the cursor. Afterwards he carries on as before.
+Also:
+
+- `set(options)` changes options while he runs, e.g. `guy.set({ head: "me.png", energy: 0.9 })`. Everything but `size` can change.
+- `state()` tells you what he's doing, where he is, which element he's standing on, and how tired he is.
+- `pause()`, `resume()` and `destroy()`.
+- `refresh()` measures the text again. He does this himself when the page resizes or fonts load, so you only need it if you change the page some other way.
 
 ### Events
 
@@ -104,55 +160,25 @@ He does one thing at a time. While he's doing it he doesn't wander off or turn t
 guy.on("land", (e) => console.log("landed on", e.element));
 ```
 
-| Event | Detail |
-| --- | --- |
-| `mode` | `{ mode, was }`. Any change in what he's doing: `walk`, `idle`, `sit`, `crouch`, `air`, `land`, `climb`, `held`. |
-| `land` | `{ element }`, the element he landed on, or `null` for the bottom of the page. |
-| `jump` | |
-| `climb` | `{ direction, element }`, `"up"` or `"down"`. |
-| `edge` | `{ element }`. He's reached the end of a line. |
-| `sit` | `{ element }` |
-| `arrive` | He's got to where `walkTo` sent him. |
-| `wave`, `say` | `say` gives `{ text }`. |
-| `grab`, `throw` | `throw` gives `{ vx, vy }`. |
+`land`, `jump`, `climb`, `hook`, `cartwheel`, `sprint`, `skid`, `trip`, `swing`, `ragdoll`, `slide`, `dizzy`, `fidget`, `startle`, `brace`, `edge`, `sit`, `wave`, `say`, `arrive`, `grab`, `throw`. There's also `mode`, which fires on every change of what he's doing.
 
-`on()` returns a function that removes the listener. `off(name, fn)` does the same.
-
-### The rest
-
-- `set(options)`: change `behaviors`, `energy`, `adventure`, `color`, `head` or `headSize` while he runs.
-- `state()`: what he's doing (`mode`), where he is (`x`, and `y` at his feet), the `element` he's standing on, which way he's `facing`, how `tired` he is, and whether he's `busy` with something you asked.
-- `pause()` and `resume()`.
-- `refresh()`: measure the text again. He does this on his own when the page resizes or fonts load. Call it if you change the page in some other way.
-- `destroy()`: take him off the page.
-
-Calling `init()` again replaces him. `littleGuy.destroy()` removes him.
-
-## Where he can walk
-
-He only stands where his head fits. If the line above is too close, he drops through to the next line down. Most body text is set too tight for him, so he tends to walk on headings, list items and the last line of each paragraph. At size 1 he needs a gap of about 40px between one line and the next. A smaller `size` lets him use more of the page.
-
-At the bottom of the page he looks around for a while and then jumps back up.
+`on()` returns a function that removes the listener.
 
 ## How it works
 
-The browser gives you a box for each character, and the top of that box sits above the letter. So he draws each character once off screen and scans it column by column to find where the ink starts. That gives the real outline of the text: an "h" is tall over its stem and short over its shoulder. The result is cached per font and character.
+The browser gives you a box for each letter, and the top of that box sits well above the letter itself. So he draws each character once off screen and scans it column by column to find where the ink starts. That gives the real outline of the text: an "h" is tall over its stem and short over its shoulder.
 
-Walking, each foot picks a spot on a letter, at the line's usual letter height when it can, and stays exactly there while the body passes over it. Then it lifts, swings in an arc that clears the letters under it, and lands a stride ahead. The hips ride as high as the planted feet allow, on a spring, so the body dips and rises a little with each step. The legs are worked out from the hip and foot positions (two-bone IK).
+Each foot picks a spot on a letter and stays exactly there while his body passes over it, then lifts, swings over whatever is in the way and lands a stride ahead. His hips ride on a spring, and his knees are worked out from where his hips and feet are.
 
-Left to himself, he picks what to do next each time he finishes something: stand, look around, walk on, turn round, climb, or jump. At the end of a line he sits, turns back, climbs down or hops off. Each is a weighted random choice. `energy` and `adventure` set the weights, and two things he keeps track of move them as he goes. He gets tired as he walks, so after a while he sits down more, and resting takes the tiredness away. The longer he's on one line, the more likely he is to leave it.
+When he's left alone, he picks what to do next at random each time he finishes something. `energy` and `adventure` set the odds, and how tired and bored he is shifts them as he goes.
 
-Everything is drawn on one canvas that scrolls with the page. Nothing on the page changes and nothing blocks clicks, except on him.
+He's drawn on a single canvas that scrolls with the page. Nothing on your page is changed, and he doesn't block clicks except on himself.
 
-## Build
+## Building and testing
 
-`little-guy.js` is the source. To rebuild the minified file (needs Node):
+`little-guy.js` is the source. `./build.sh` makes `little-guy.min.js` (needs Node).
 
-```sh
-./build.sh
-```
-
-`test/check.js` steps him by hand for a long time and checks for things like NaN, a planted foot sliding, or a joint jumping between frames. How to run it is at the top of the file.
+`test/check.js` runs him for a long time with the frames stepped by hand, checking for things like a planted foot sliding or a joint jumping between frames. How to run it is at the top of the file.
 
 ## License
 
